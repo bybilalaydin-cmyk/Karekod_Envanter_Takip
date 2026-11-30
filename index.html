@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Saha Envanter & Akıllı Sayaç Takip</title>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --primary: #1e3a8a;
+      --secondary: #2563eb;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --danger: #dc2626;
+      --success: #16a34a;
+      --warn: #d97706;
+      --border: #cbd5e1;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 48px; }
+    header { background: var(--primary); color: #fff; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; }
+    header h1 { margin: 0; font-size: 1.15rem; }
+    .nav-tabs { display: flex; background: #e2e8f0; padding: 6px; gap: 6px; }
+    .nav-btn { flex: 1; padding: 11px; border: none; background: transparent; font-weight: 700; cursor: pointer; border-radius: 8px; color: #475569; }
+    .nav-btn.active { background: var(--card); color: var(--primary); box-shadow: 0 2px 5px rgba(0,0,0,.08); }
+    .container { max-width: 960px; margin: 18px auto; padding: 0 14px; }
+    .card { background: var(--card); padding: 18px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.05); margin-bottom: 18px; }
+    .hidden { display: none !important; }
+    .form-group { margin-bottom: 14px; }
+    label { display: block; font-weight: 600; margin-bottom: 5px; font-size: 0.88rem; color: #334155; }
+    input, select, textarea { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; background: #fff; }
+    .btn { background: var(--secondary); color: #fff; border: none; padding: 11px 16px; border-radius: 8px; font-size: 0.95rem; font-weight: 700; cursor: pointer; width: 100%; }
+    .btn:hover { opacity: 0.92; }
+    .btn-success { background: var(--success); }
+    .btn-warning { background: var(--warn); }
+    .btn-secondary { background: #e2e8f0; color: var(--text); }
+    .btn-sm { padding: 7px 12px; font-size: 0.84rem; width: auto; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 640px) { .grid-2 { grid-template-columns: 1fr; } }
+    .input-with-btn { display: flex; gap: 8px; align-items: stretch; }
+    .input-with-btn input { flex: 1; margin: 0; }
+    .input-with-btn button { width: auto; white-space: nowrap; padding: 0 12px; font-size: 0.85rem; }
+    #reader { width: 100%; max-width: 400px; margin: 0 auto 12px; border-radius: 10px; overflow: hidden; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.88rem; }
+    th, td { border-bottom: 1px solid #e2e8f0; padding: 9px; text-align: left; }
+    th { background: #f8fafc; font-weight: 700; }
+    .badge { padding: 3px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; color: #fff; }
+    .bg-ok { background: var(--success); }
+    .bg-alarm { background: var(--danger); }
+    .qr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 14px; margin-top: 14px; }
+    .qr-box { border: 1px solid var(--border); padding: 14px; text-align: center; border-radius: 10px; background: #fff; }
+    .qr-box div { margin: 10px auto; display: flex; justify-content: center; }
+
+    /* Modal / Sayaç Okuyucu */
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,.65); display: flex; align-items: center; justify-content: center; padding: 14px; z-index: 999; overflow-y: auto; }
+    .modal-panel { background: #fff; width: 100%; max-width: 660px; border-radius: 14px; padding: 18px; max-height: 92vh; overflow-y: auto; }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .modal-head h3 { margin: 0; font-size: 1.05rem; }
+    video, img.cam-preview { width: 100%; border-radius: 10px; background: #000; display: block; }
+    canvas#ibreCanvas { width: 100%; border-radius: 10px; background: #0f172a; cursor: crosshair; touch-action: none; display: block; }
+    .status-line { font-size: 0.86rem; font-weight: 600; color: var(--warn); margin-top: 8px; }
+    .mode-switch { display: flex; gap: 8px; margin-bottom: 12px; }
+    .mode-switch button { flex: 1; padding: 9px; border-radius: 8px; border: 1px solid var(--border); background: #f8fafc; font-weight: 700; cursor: pointer; }
+    .mode-switch button.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    @media print {
+      header, .nav-tabs, .no-print, .modal-backdrop { display: none !important; }
+      .qr-box { break-inside: avoid; border: 1px solid #000; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>⚙️ Saha Envanter & Akıllı Sayaç Takip</h1>
+  <button class="btn btn-sm" style="background: rgba(255,255,255,0.2);" onclick="loadAllData()">🔄 Yenile</button>
+</header>
+
+<div class="nav-tabs no-print">
+  <button class="nav-btn active" onclick="switchTab('personel', this)">👷 Personel (Saha)</button>
+  <button class="nav-btn" onclick="switchTab('yonetici', this)">📊 Yönetici Paneli</button>
+</div>
+
+<div class="container">
+  <!-- PERSONEL EKRANI -->
+  <div id="tab-personel">
+    <div class="card">
+      <h3 style="margin-top:0;">1. Cihaz Karekod Okutma</h3>
+      <div id="reader"></div>
+      <button id="btn-start-scan" class="btn" onclick="startScanner()">📷 Kamerayı Başlat ve QR Okut</button>
+
+      <div class="form-group" style="margin-top: 14px; margin-bottom:0;">
+        <label>Veya Listeden Manuel Cihaz Seçin:</label>
+        <select id="manuel-cihaz-sec" onchange="selectDevice(this.value)">
+          <option value="">-- Cihaz Seçiniz --</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="olcum-form-card" class="card hidden">
+      <h3 id="secili-cihaz-baslik" style="color: var(--primary); margin-top:0;">Cihaz Bilgisi</h3>
+      <p id="secili-cihaz-limit" style="font-size: 0.85rem; color: var(--muted);"></p>
+
+      <div class="form-group">
+        <label>Kontrolü Yapan Personel Adı Soyadı *</label>
+        <input type="text" id="p-ad" placeholder="Örn: Ahmet Yılmaz" />
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Sıcaklık Değeri (°C) *</label>
+          <div class="input-with-btn">
+            <input type="number" step="0.01" id="p-sicaklik" placeholder="Örn: 24.5" />
+            <button type="button" class="btn btn-secondary" onclick="openGaugeModal('sicaklik', '°C')">📷 Oku</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Basınç Değeri (Bar) *</label>
+          <div class="input-with-btn">
+            <input type="number" step="0.001" id="p-basinc" placeholder="Örn: 4.2" />
+            <button type="button" class="btn btn-secondary" onclick="openGaugeModal('basinc', 'bar')">📷 Oku</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Açıklama / Arıza Notu (İsteğe Bağlı)</label>
+        <textarea id="p-not" rows="2" placeholder="Varsa anormallik notu..."></textarea>
+      </div>
+
+      <button class="btn btn-success" id="btn-kaydet" onclick="submitOlcum()">✅ Ölçümü Drive'a Kaydet</button>
+    </div>
+  </div>
+
+  <!-- YÖNETİCİ EKRANI -->
+  <div id="tab-yonetici" class="hidden">
+    <div id="admin-login" class="card">
+      <h3 style="margin-top:0;">🔒 Yönetici Girişi</h3>
+      <div class="form-group">
+        <label>Yönetici Şifresi (Varsayılan: 1234)</label>
+        <input type="password" id="admin-pass" placeholder="Şifre giriniz" />
+      </div>
+      <button class="btn" onclick="checkAdmin()">Giriş Yap</button>
+    </div>
+
+    <div id="admin-content" class="hidden">
+      <div class="card no-print">
+        <h3 style="margin-top:0;">➕ Yeni Envanter / Cihaz Ekle</h3>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Cihaz Kodu (QR ID) *</label>
+            <input type="text" id="y-id" placeholder="Örn: CHZ-001" />
+          </div>
+          <div class="form-group">
+            <label>Cihaz Adı *</label>
+            <input type="text" id="y-ad" placeholder="Örn: Ana Kompresör 1" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Bulunduğu Konum / Birim</label>
+          <input type="text" id="y-konum" placeholder="Örn: Kazan Dairesi - B Blok" />
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Min - Max Sıcaklık (°C)</label>
+            <div style="display:flex; gap:6px;">
+              <input type="number" step="0.1" id="y-min-s" placeholder="Min (Örn: 15)" />
+              <input type="number" step="0.1" id="y-max-s" placeholder="Max (Örn: 45)" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Min - Max Basınç (Bar)</label>
+            <div style="display:flex; gap:6px;">
+              <input type="number" step="0.01" id="y-min-b" placeholder="Min (Örn: 2)" />
+              <input type="number" step="0.01" id="y-max-b" placeholder="Max (Örn: 8)" />
+            </div>
+          </div>
+        </div>
+        <button class="btn" onclick="addCihaz()">Cihazı Kaydet ve QR Oluştur</button>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h3 style="margin:0;">🏷️ Cihaz Karekod Etiketleri</h3>
+          <button class="btn btn-sm no-print" onclick="window.print()">🖨️ Etiketleri Yazdır</button>
+        </div>
+        <div id="qr-container" class="qr-grid"></div>
+      </div>
+
+      <div class="card no-print" style="overflow-x:auto;">
+        <h3 style="margin-top:0;">📋 Günlük Ölçüm Kayıtları (Son 300)</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Tarih/Saat</th>
+              <th>Cihaz</th>
+              <th>Personel</th>
+              <th>Sıcaklık</th>
+              <th>Basınç</th>
+              <th>Durum</th>
+              <th>Yöntem</th>
+              <th>Not</th>
+            </tr>
+          </thead>
+          <tbody id="olcum-tablo-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SAYAÇ OKUYUCU MODAL (AI VISION + KALİBRASYONLU İBRE MODU) -->
+<div id="gaugeModal" class="modal-backdrop hidden">
+  <div class="modal-panel">
+    <div class="modal-head">
+      <h3 id="gaugeModalTitle">📷 Sayaçtan Değer Oku</h3>
+      <button class="btn btn-sm btn-secondary" onclick="closeGaugeModal()">✕ Kapat</button>
+    </div>
+
+    <div class="mode-switch">
+      <button id="modeAiBtn" class="active" onclick="setGaugeMode('ai')">🤖 AI Vision (Dijital & Analog)</button>
+      <button id="modeCalBtn" onclick="setGaugeMode('cal')">📐 Kalibrasyonlu İbre (API'siz)</button>
+    </div>
+
+    <!-- Ortak Kamera / Görsel Kaynağı -->
+    <div class="grid-2" style="margin-bottom:10px;">
+      <button type="button" class="btn btn-sm" onclick="startGaugeCamera()">📷 Kamerayı Aç</button>
+      <button type="button" class="btn btn-sm btn-secondary" onclick="document.getElementById('gaugeFileInput').click()">🖼️ Fotoğraf Seç</button>
+      <input type="file" id="gaugeFileInput" accept="image/*" capture="environment" class="hidden" onchange="onGaugeFileSelected(event)" />
+    </div>
+
+    <div id="gaugeCamWrap" class="hidden" style="margin-bottom:10px;">
+      <video id="gaugeVideo" autoplay playsinline muted></video>
+      <button type="button" class="btn btn-success" style="margin-top:8px;" onclick="captureGaugePhoto()">📸 Fotoğraf Çek</button>
+    </div>
+
+    <!-- AI VISION MODU -->
+    <div id="aiModePanel">
+      <div class="form-group">
+        <label>Gemini API Anahtarı</label>
+        <input type="password" id="geminiApiKey" placeholder="AIza..." />
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Sayaç Tipi</label>
+          <select id="aiMeterType">
+            <option value="Manometre (Basınç)">Manometre (Basınç)</option>
+            <option value="Barometre (Atmosfer Basıncı)">Barometre (Atmosfer Basıncı)</option>
+            <option value="Termometre (Sıcaklık)">Termometre (Sıcaklık)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Birim</label>
+          <select id="aiTargetUnit">
+            <option value="bar">bar</option>
+            <option value="psi">psi</option>
+            <option value="mbar">mbar</option>
+            <option value="hPa">hPa</option>
+            <option value="°C">°C</option>
+          </select>
+        </div>
+      </div>
+      <img id="aiPreviewImg" class="cam-preview hidden" style="margin-bottom:10px;" alt="Sayaç önizleme" />
+      <button type="button" class="btn btn-warning" id="btnAiRead" onclick="analyzeGaugeWithAI()">🔍 Değer Tanımla</button>
+    </div>
+
+    <!-- KALİBRASYONLU İBRE MODU (API GEREKTİRMEZ) -->
+    <div id="calModePanel" class="hidden">
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Min Skala Değeri</label>
+          <input type="number" step="any" id="calMinVal" value="0" />
+        </div>
+        <div class="form-group">
+          <label>Max Skala Değeri</label>
+          <input type="number" step="any" id="calMaxVal" value="10" />
+        </div>
+        <div class="form-group">
+          <label>Min Açı (Derece, saat yönü: 0=üst, 90=sağ)</label>
+          <input type="number" step="1" id="calMinDeg" value="-135" />
+        </div>
+        <div class="form-group">
+          <label>Max Açı (Derece)</label>
+          <input type="number" step="1" id="calMaxDeg" value="135" />
+        </div>
+      </div>
+      <p style="font-size:0.82rem; color:var(--muted); margin:0 0 8px;">
+        Adımlar: Görsel üzerinde önce <strong>1) Kadran Merkezine</strong>, sonra <strong>2) İbre Ucuna</strong> tıklayın.
+      </p>
+      <canvas id="ibreCanvas" width="500" height="360"></canvas>
+      <div style="display:flex; gap:8px; margin-top:8px;">
+        <button type="button" class="btn btn-sm btn-secondary" onclick="resetCalibrationPoints()">↺ Noktaları Sıfırla</button>
+      </div>
+    </div>
+
+    <div id="gaugeStatus" class="status-line"></div>
+
+    <div id="gaugeResultBox" class="hidden" style="margin-top:12px; padding:12px; background:#f8fafc; border:1px solid var(--border); border-radius:10px;">
+      <div style="font-size:1.35rem; font-weight:800; color:var(--primary);" id="gaugeResultText">-</div>
+      <div style="font-size:0.84rem; color:var(--muted); margin-top:4px;" id="gaugeResultDesc"></div>
+      <button type="button" class="btn btn-success" style="margin-top:10px;" onclick="applyGaugeValue()">✅ Değeri Forma Aktar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // BURAYA GOOGLE APPS SCRIPT WEB APP URL'NİZİ YAPIŞTIRIN:
+  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyelvKDdZqlfT26F6X77Zwel0sSfOGG5G3m3zd8LrRmZgJZFfxy35xfnfHSOccsZyDV/exec";
+  const ADMIN_SIFRE = "1234";
+
+  let cihazListesi = [];
+  let olcumListesi = [];
+  let seciliCihaz = null;
+  let html5QrCode = null;
+
+  // Sayaç Okuyucu Durumu
+  let activeTargetField = null; // 'sicaklik' | 'basinc'
+  let activeTargetUnit = '';
+  let gaugeMode = 'ai';
+  let gaugeStream = null;
+  let capturedDataUrl = null;
+  let pendingNumericValue = null;
+  let pendingReadMethod = '';
+
+  // Kalibrasyon Noktaları
+  let calCenter = null;
+  let calTip = null;
+  let calImgObj = null;
+
+  window.onload = () => {
+    const savedName = localStorage.getItem('personel_adi');
+    if (savedName) document.getElementById('p-ad').value = savedName;
+
+    const savedKey = localStorage.getItem('gemini_vision_key');
+    if (savedKey) document.getElementById('geminiApiKey').value = savedKey;
+
+    initCalCanvasEvents();
+    loadAllData();
+  };
+
+  function switchTab(tab, btn) {
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-personel').classList.toggle('hidden', tab !== 'personel');
+    document.getElementById('tab-yonetici').classList.toggle('hidden', tab !== 'yonetici');
+    if (tab !== 'personel' && html5QrCode) {
+      html5QrCode.stop().catch(() => {});
+    }
+  }
+
+  function checkAdmin() {
+    if (document.getElementById('admin-pass').value === ADMIN_SIFRE) {
+      document.getElementById('admin-login').classList.add('hidden');
+      document.getElementById('admin-content').classList.remove('hidden');
+    } else {
+      alert("Hatalı yönetici şifresi!");
+    }
+  }
+
+  async function loadAllData() {
+    if (!SCRIPT_URL || SCRIPT_URL.includes("BURAYA_WEB_APP")) {
+      alert("Lütfen kod içerisindeki SCRIPT_URL alanına Google Apps Script linkinizi yapıştırın.");
+      return;
+    }
+    try {
+      const res = await fetch(`${SCRIPT_URL}?action=getData`);
+      const data = await res.json();
+      if (data.status === 'success') {
+        cihazListesi = data.cihazlar || [];
+        olcumListesi = data.olcumler || [];
+        renderCihazDropdown();
+        renderQRCodes();
+        renderOlcumTable();
+      } else {
+        alert("Veri yanıtı beklenen formatta değil: " + (data.message || ''));
+      }
+    } catch (e) {
+      console.error(e);
+      alert("Veriler çekilirken hata oluştu. Script URL ve izinleri kontrol edin.");
+    }
+  }
+
+  function renderCihazDropdown() {
+    const sel = document.getElementById('manuel-cihaz-sec');
+    sel.innerHTML = '<option value="">-- Cihaz Seçiniz --</option>';
+    cihazListesi.forEach(c => {
+      sel.innerHTML += `<option value="${c.Cihaz_ID}">${c.Cihaz_ID} - ${c.Cihaz_Adi} (${c.Konum})</option>`;
+    });
+  }
+
+  function startScanner() {
+    document.getElementById('btn-start-scan').classList.add('hidden');
+    html5QrCode = new Html5Qrcode("reader");
+    html5QrCode.start(
+      { facingMode: "environment" },
+      { fps: 10, qrbox: { width: 250, height: 250 } },
+      (decodedText) => {
+        html5QrCode.stop().then(() => {
+          document.getElementById('btn-start-scan').classList.remove('hidden');
+          selectDevice(decodedText);
+        });
+      },
+      () => {}
+    ).catch(err => {
+      alert("Kamera başlatılamadı: " + err);
+      document.getElementById('btn-start-scan').classList.remove('hidden');
+    });
+  }
+
+  function selectDevice(cihazId) {
+    const cihaz = cihazListesi.find(c => String(c.Cihaz_ID).trim() === String(cihazId).trim());
+    if (!cihaz) {
+      alert("Okutulan QR kod sistemde kayıtlı değil: " + cihazId);
+      return;
+    }
+    seciliCihaz = cihaz;
+    document.getElementById('manuel-cihaz-sec').value = cihaz.Cihaz_ID;
+    document.getElementById('olcum-form-card').classList.remove('hidden');
+    document.getElementById('secili-cihaz-baslik').innerText = `${cihaz.Cihaz_ID} - ${cihaz.Cihaz_Adi}`;
+    document.getElementById('secili-cihaz-limit').innerText =
+      `Konum: ${cihaz.Konum} | Sıcaklık: ${cihaz.Min_Sicaklik}°C ~ ${cihaz.Max_Sicaklik}°C | Basınç: ${cihaz.Min_Basinc} ~ ${cihaz.Max_Basinc} Bar`;
+  }
+
+  async function submitOlcum() {
+    if (!seciliCihaz) return;
+    const personel = document.getElementById('p-ad').value.trim();
+    const sicaklik = parseFloat(document.getElementById('p-sicaklik').value);
+    const basinc = parseFloat(document.getElementById('p-basinc').value);
+    const not = document.getElementById('p-not').value.trim();
+
+    if (!personel || isNaN(sicaklik) || isNaN(basinc)) {
+      alert("Lütfen personel adı, sıcaklık ve basınç alanlarını eksiksiz doldurun.");
+      return;
+    }
+
+    localStorage.setItem('personel_adi', personel);
+
+    const durum = (
+      sicaklik < seciliCihaz.Min_Sicaklik || sicaklik > seciliCihaz.Max_Sicaklik ||
+      basinc < seciliCihaz.Min_Basinc || basinc > seciliCihaz.Max_Basinc
+    ) ? "LİMİT DIŞI" : "NORMAL";
+
+    const btn = document.getElementById('btn-kaydet');
+    btn.disabled = true;
+    btn.innerText = "Kaydediliyor...";
+
+    try {
+      await fetch(SCRIPT_URL, {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'addOlcum',
+          personel,
+          cihaz_id: seciliCihaz.Cihaz_ID,
+          cihaz_adi: seciliCihaz.Cihaz_Adi,
+          sicaklik,
+          basinc,
+          durum,
+          not,
+          okuma_yontemi: pendingReadMethod || 'Manuel'
+        })
+      });
+
+      alert(durum === "LİMİT DIŞI"
+        ? "⚠️ DİKKAT: Değerler referans aralığı dışında! Kayıt 'LİMİT DIŞI' olarak işlendi."
+        : "✅ Ölçüm başarıyla kaydedildi.");
+
+      document.getElementById('p-sicaklik').value = '';
+      document.getElementById('p-basinc').value = '';
+      document.getElementById('p-not').value = '';
+      pendingReadMethod = '';
+      document.getElementById('olcum-form-card').classList.add('hidden');
+      loadAllData();
+    } catch (e) {
+      alert("Kayıt sırasında hata oluştu.");
+    } finally {
+      btn.disabled = false;
+      btn.innerText = "✅ Ölçümü Drive'a Kaydet";
+    }
+  }
+
+  async function addCihaz() {
+    const id = document.getElementById('y-id').value.trim();
+    const ad = document.getElementById('y-ad').value.trim();
+    const konum = document.getElementById('y-konum').value.trim();
+    const minS = parseFloat(document.getElementById('y-min-s').value) || 0;
+    const maxS = parseFloat(document.getElementById('y-max-s').value) || 100;
+    const minB = parseFloat(document.getElementById('y-min-b').value) || 0;
+    const maxB = parseFloat(document.getElementById('y-max-b').value) || 50;
+
+    if (!id || !ad) {
+      alert("Cihaz Kodu ve Cihaz Adı zorunludur.");
+      return;
+    }
+
+    await fetch(SCRIPT_URL, {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'addCihaz',
+        cihaz_id: id,
+        cihaz_adi: ad,
+        konum,
+        min_sicaklik: minS,
+        max_sicaklik: maxS,
+        min_basinc: minB,
+        max_basinc: maxB
+      })
+    });
+
+    alert("Cihaz eklendi ve karekodu oluşturuldu.");
+    document.getElementById('y-id').value = '';
+    document.getElementById('y-ad').value = '';
+    document.getElementById('y-konum').value = '';
+    loadAllData();
+  }
+
+  function renderQRCodes() {
+    const container = document.getElementById('qr-container');
+    container.innerHTML = '';
+    cihazListesi.forEach(c => {
+      const box = document.createElement('div');
+      box.className = 'qr-box';
+      box.innerHTML = `<strong>${c.Cihaz_ID}</strong><br><small>${c.Cihaz_Adi}</small><div id="qr-${c.Cihaz_ID}"></div><small style="color:var(--muted)">${c.Konum}</small>`;
+      container.appendChild(box);
+      new QRCode(document.getElementById(`qr-${c.Cihaz_ID}`), {
+        text: String(c.Cihaz_ID),
+        width: 120,
+        height: 120
+      });
+    });
+  }
+
+  function renderOlcumTable() {
+    const tbody = document.getElementById('olcum-tablo-body');
+    tbody.innerHTML = '';
+    olcumListesi.forEach(o => {
+      const isAlarm = o.Durum === 'LİMİT DIŞI';
+      tbody.innerHTML += `
+        <tr>
+          <td>${o.Tarih_Saat}</td>
+          <td><strong>${o.Cihaz_ID}</strong> - ${o.Cihaz_Adi}</td>
+          <td>${o.Personel}</td>
+          <td>${o.Sicaklik} °C</td>
+          <td>${o.Basinc} Bar</td>
+          <td><span class="badge ${isAlarm ? 'bg-alarm' : 'bg-ok'}">${o.Durum}</span></td>
+          <td>${o.Okuma_Yontemi || 'Manuel'}</td>
+          <td>${o.Not || '-'}</td>
+        </tr>
+      `;
+    });
+  }
+
+  /* ================= SAYAÇ OKUYUCU (AI + İBRE) ================= */
+
+  function openGaugeModal(targetField, defaultUnit) {
+    activeTargetField = targetField;
+    activeTargetUnit = defaultUnit;
+    capturedDataUrl = null;
+    pendingNumericValue = null;
+    calCenter = null;
+    calTip = null;
+    calImgObj = null;
+
+    document.getElementById('gaugeModal').classList.remove('hidden');
+    document.getElementById('gaugeResultBox').classList.add('hidden');
+    document.getElementById('aiPreviewImg').classList.add('hidden');
+    document.getElementById('gaugeStatus').innerText = '';
+
+    if (targetField === 'sicaklik') {
+      document.getElementById('gaugeModalTitle').innerText = '🌡️ Sıcaklık / Termometre Okuyucu';
+      document.getElementById('aiMeterType').value = 'Termometre (Sıcaklık)';
+      document.getElementById('aiTargetUnit').value = '°C';
+    } else {
+      document.getElementById('gaugeModalTitle').innerText = '🎯 Barometre / Manometre Okuyucu';
+      document.getElementById('aiMeterType').value = 'Manometre (Basınç)';
+      document.getElementById('aiTargetUnit').value = 'bar';
+    }
+
+    setGaugeMode('ai');
+  }
+
+  function closeGaugeModal() {
+    stopGaugeCamera();
+    document.getElementById('gaugeModal').classList.add('hidden');
+  }
+
+  function setGaugeMode(mode) {
+    gaugeMode = mode;
+    document.getElementById('modeAiBtn').classList.toggle('active', mode === 'ai');
+    document.getElementById('modeCalBtn').classList.toggle('active', mode === 'cal');
+    document.getElementById('aiModePanel').classList.toggle('hidden', mode !== 'ai');
+    document.getElementById('calModePanel').classList.toggle('hidden', mode !== 'cal');
+    if (capturedDataUrl && mode === 'cal') {
+      loadImageToCalCanvas(capturedDataUrl);
+    }
+  }
+
+  async function startGaugeCamera() {
+    try {
+      stopGaugeCamera();
+      gaugeStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false
+      });
+      const video = document.getElementById('gaugeVideo');
+      video.srcObject = gaugeStream;
+      document.getElementById('gaugeCamWrap').classList.remove('hidden');
+      document.getElementById('gaugeStatus').innerText = 'Kadranı ortalayın ve "Fotoğraf Çek" butonuna basın.';
+    } catch (err) {
+      document.getElementById('gaugeStatus').innerText = 'Kamera açılamadı: ' + err.message;
+    }
+  }
+
+  function stopGaugeCamera() {
+    if (gaugeStream) {
+      gaugeStream.getTracks().forEach(t => t.stop());
+      gaugeStream = null;
+    }
+    document.getElementById('gaugeCamWrap').classList.add('hidden');
+  }
+
+  function captureGaugePhoto() {
+    const video = document.getElementById('gaugeVideo');
+    if (!video.videoWidth) return;
+
+    const canvas = document.createElement('canvas');
+    const maxDim = 1280;
+    let w = video.videoWidth, h = video.videoHeight;
+    if (w > h && w > maxDim) { h = Math.round(h * maxDim / w); w = maxDim; }
+    else if (h >= w && h > maxDim) { w = Math.round(w * maxDim / h); h = maxDim; }
+
+    canvas.width = w;
+    canvas.height = h;
+    canvas.getContext('2d').drawImage(video, 0, 0, w, h);
+    capturedDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+    stopGaugeCamera();
+    handleCapturedImage(capturedDataUrl);
+  }
+
+  function onGaugeFileSelected(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      capturedDataUrl = reader.result;
+      handleCapturedImage(capturedDataUrl);
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function handleCapturedImage(dataUrl) {
+    const img = document.getElementById('aiPreviewImg');
+    img.src = dataUrl;
+    img.classList.remove('hidden');
+    loadImageToCalCanvas(dataUrl);
+    document.getElementById('gaugeStatus').innerText = 'Görsel hazır. "Değer Tanımla" veya kalibrasyon modunu kullanabilirsiniz.';
+  }
+
+  async function analyzeGaugeWithAI() {
+    const apiKey = document.getElementById('geminiApiKey').value.trim();
+    if (!apiKey) {
+      document.getElementById('gaugeStatus').innerText = 'Lütfen Gemini API Anahtarı girin.';
+      return;
+    }
+    if (!capturedDataUrl) {
+      document.getElementById('gaugeStatus').innerText = 'Önce kameradan fotoğraf çekin veya görsel seçin.';
+      return;
+    }
+    localStorage.setItem('gemini_vision_key', apiKey);
+
+    const meterType = document.getElementById('aiMeterType').value;
+    const targetUnit = document.getElementById('aiTargetUnit').value;
+    const base64Data = capturedDataUrl.split(',')[1];
+
+    document.getElementById('btnAiRead').disabled = true;
+    document.getElementById('gaugeStatus').innerText = 'Yapay zekâ sayacı okuyor...';
+
+    const prompt = `
+Görseldeki "${meterType}" göstergesini analiz et (analog ibreli veya dijital ekran olabilir).
+Skala/ibreyi veya dijital rakamları dikkatle okuyarak değeri "${targetUnit}" cinsinden belirle.
+Sadece geçerli JSON döndür:
+{
+  "okunan_deger": sayı veya null,
+  "birim": "${targetUnit}",
+  "aciklama": "kısa açıklama"
+}
+    `.trim();
+
+    try {
+      const resp = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { text: prompt },
+                { inline_data: { mime_type: 'image/jpeg', data: base64Data } }
+              ]
+            }],
+            generationConfig: { temperature: 0.1, responseMimeType: 'application/json' }
+          })
+        }
+      );
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error?.message || 'API Hatası');
+
+      const parsed = JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
+      if (parsed.okunan_deger !== null && parsed.okunan_deger !== undefined) {
+        pendingNumericValue = Number(parsed.okunan_deger);
+        pendingReadMethod = 'AI Vision';
+        document.getElementById('gaugeResultText').innerText = `${pendingNumericValue} ${parsed.birim || targetUnit}`;
+        document.getElementById('gaugeResultDesc').innerText = parsed.aciklama || 'AI ile okundu.';
+        document.getElementById('gaugeResultBox').classList.remove('hidden');
+        document.getElementById('gaugeStatus').innerText = 'Okuma tamamlandı.';
+      } else {
+        document.getElementById('gaugeStatus').innerText = 'Değer net okunamadı: ' + (parsed.aciklama || 'Tekrar deneyin.');
+      }
+    } catch (err) {
+      document.getElementById('gaugeStatus').innerText = 'Hata: ' + err.message;
+    } finally {
+      document.getElementById('btnAiRead').disabled = false;
+    }
+  }
+
+  /* Kalibrasyonlu İbre Açısı Hesaplama */
+  function loadImageToCalCanvas(dataUrl) {
+    const img = new Image();
+    img.onload = () => {
+      calImgObj = img;
+      calCenter = null;
+      calTip = null;
+      drawCalCanvas();
+    };
+    img.src = dataUrl;
+  }
+
+  function resetCalibrationPoints() {
+    calCenter = null;
+    calTip = null;
+    document.getElementById('gaugeResultBox').classList.add('hidden');
+    drawCalCanvas();
+  }
+
+  function initCalCanvasEvents() {
+    const canvas = document.getElementById('ibreCanvas');
+    canvas.addEventListener('click', (e) => {
+      if (!calImgObj) return;
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      const x = (e.clientX - rect.left) * scaleX;
+      const y = (e.clientY - rect.top) * scaleY;
+
+      if (!calCenter) {
+        calCenter = { x, y };
+        document.getElementById('gaugeStatus').innerText = 'Merkez işaretlendi. Şimdi İBRE UCUNA tıklayın.';
+      } else {
+        calTip = { x, y };
+        calculateNeedleValue();
+      }
+      drawCalCanvas();
+    });
+  }
+
+  function drawCalCanvas() {
+    const canvas = document.getElementById('ibreCanvas');
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    if (!calImgObj) {
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '14px sans-serif';
+      ctx.fillText('Önce fotoğraf çekin veya seçin', 130, 180);
+      return;
+    }
+
+    const scale = Math.min(canvas.width / calImgObj.width, canvas.height / calImgObj.height);
+    const dw = calImgObj.width * scale;
+    const dh = calImgObj.height * scale;
+    const dx = (canvas.width - dw) / 2;
+    const dy = (canvas.height - dh) / 2;
+    ctx.drawImage(calImgObj, dx, dy, dw, dh);
+
+    if (calCenter) {
+      ctx.beginPath();
+      ctx.arc(calCenter.x, calCenter.y, 6, 0, Math.PI * 2);
+      ctx.fillStyle = '#ef4444';
+      ctx.fill();
+    }
+    if (calCenter && calTip) {
+      ctx.beginPath();
+      ctx.moveTo(calCenter.x, calCenter.y);
+      ctx.lineTo(calTip.x, calTip.y);
+      ctx.strokeStyle = '#22c55e';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(calTip.x, calTip.y, 6, 0, Math.PI * 2);
+      ctx.fillStyle = '#22c55e';
+      ctx.fill();
+    }
+  }
+
+  function calculateNeedleValue() {
+    const minVal = parseFloat(document.getElementById('calMinVal').value);
+    const maxVal = parseFloat(document.getElementById('calMaxVal').value);
+    const minDeg = parseFloat(document.getElementById('calMinDeg').value);
+    const maxDeg = parseFloat(document.getElementById('calMaxDeg').value);
+
+    const dx = calTip.x - calCenter.x;
+    const dy = calTip.y - calCenter.y;
+    const deg = Math.atan2(dx, -dy) * (180 / Math.PI);
+
+    const ratio = (deg - minDeg) / (maxDeg - minDeg);
+    const clampedRatio = Math.max(0, Math.min(1, ratio));
+    const val = minVal + clampedRatio * (maxVal - minVal);
+    const rounded = Number(val.toFixed(2));
+
+    pendingNumericValue = rounded;
+    pendingReadMethod = 'Kalibrasyonlu İbre';
+    document.getElementById('gaugeResultText').innerText = `${rounded} ${activeTargetUnit}`;
+    document.getElementById('gaugeResultDesc').innerText =
+      `Hesaplanan İbre Açısı: ${deg.toFixed(1)}° (Skala: ${minVal}–${maxVal} ${activeTargetUnit})`;
+    document.getElementById('gaugeResultBox').classList.remove('hidden');
+    document.getElementById('gaugeStatus').innerText = 'İbre açısı hesaplandı.';
+  }
+
+  function applyGaugeValue() {
+    if (pendingNumericValue === null || isNaN(pendingNumericValue)) return;
+    if (activeTargetField === 'sicaklik') {
+      document.getElementById('p-sicaklik').value = pendingNumericValue;
+    } else if (activeTargetField === 'basinc') {
+      document.getElementById('p-basinc').value = pendingNumericValue;
+    }
+    closeGaugeModal();
+  }
+</script>
+</body>
+</html>
