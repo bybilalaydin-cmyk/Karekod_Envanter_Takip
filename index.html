@@ -67,8 +67,14 @@
     .bg-ok { background: var(--success); }
     .bg-alarm { background: var(--danger); }
     .bg-pending { background: var(--warn); }
-    .qr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 12px; margin-top: 12px; }
-    .qr-box { border: 1px solid var(--border); padding: 12px; text-align: center; border-radius: 10px; background: #fff; }
+    .qr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 12px; margin-top: 12px; }
+    .qr-box { border: 1px solid var(--border); padding: 12px; text-align: center; border-radius: 10px; background: #fff; cursor: grab; transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease; user-select: none; }
+    .qr-box:active { cursor: grabbing; }
+    .qr-box.dragging { opacity: 0.55; transform: scale(0.98); border-color: var(--primary); }
+    .qr-box.drag-over { border: 2px dashed var(--secondary); background: #eff6ff; }
+    .qr-top-bar { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 6px; }
+    .qr-order-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 7px; border-radius: 999px; background: var(--primary); color: #fff; font-size: 0.8rem; font-weight: 800; }
+    .qr-drag-handle { font-size: 0.78rem; color: var(--muted); font-weight: 700; }
     .qr-box .qr-holder { margin: 8px auto; display: flex; justify-content: center; align-items: center; min-height: 110px; }
     .qr-mod-tag { display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 999px; background: #eff6ff; color: var(--primary); font-size: 0.74rem; font-weight: 700; }
     .shift-banner { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; background: #eff6ff; border: 1px solid #bfdbfe; padding: 12px; border-radius: 10px; margin-bottom: 14px; }
@@ -99,7 +105,7 @@
       table { width: 100% !important; table-layout: fixed !important; font-size: 0.68rem !important; margin-top: 4px; }
       th, td { padding: 4px 3px !important; white-space: normal !important; word-break: break-word !important; overflow-wrap: anywhere !important; }
       .badge { font-size: 0.64rem !important; padding: 2px 5px !important; }
-      .qr-box { break-inside: avoid; border: 1px solid #000; }
+      .qr-box { break-inside: avoid; border: 1px solid #000; cursor: default; }
       .print-only-header { display: block; margin-bottom: 10px; border-bottom: 2px solid #0f172a; padding-bottom: 6px; }
       .print-only-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 18px; page-break-inside: avoid; }
       .sign-box { border-top: 1px solid #0f172a; padding-top: 6px; font-size: 0.78rem; }
@@ -240,13 +246,13 @@
             <div class="form-group">
               <label for="filtre-vardiya">Vardiya Süzgeci</label>
               <select id="filtre-vardiya" onchange="onTableFilterChange()">
-                <option value="Tümü">Tüm Vardiyalar</option>
                 <option value="Sabah">Sabah</option>
                 <option value="Akşam">Akşam</option>
+                <option value="Tümü">Tüm Vardiyalar</option>
               </select>
             </div>
             <div class="form-group">
-              <button type="button" class="btn btn-sm btn-secondary" style="width:100%;" onclick="resetTableFilters()">↺ Süzgeci Sıfırla</button>
+              <button type="button" class="btn btn-sm btn-secondary" style="width:100%;" onclick="resetTableFilters()">↺ Bugün / Sabah</button>
             </div>
           </div>
 
@@ -326,7 +332,8 @@
         </div>
 
         <div class="card">
-          <h3 style="margin-top:0; font-size:1rem;">🏷️ Kayıtlı Cihazlar ve Karekod Etiketleri (Cihaz Koduna Göre Artan)</h3>
+          <h3 style="margin-top:0; font-size:1rem;">🏷️ Kayıtlı Cihazlar ve Karekod Etiketleri (1'den Başlayan Sıra — Sürükle Bırak)</h3>
+          <p style="margin:4px 0 0; font-size:0.8rem; color:var(--muted);">Kartları tutup sürükleyerek sırayı değiştirebilirsiniz; sıra numarası otomatik güncellenir.</p>
           <div id="qr-container" class="qr-grid"></div>
         </div>
       </div>
@@ -358,9 +365,9 @@
 
     <div class="grid-2">
       <div class="form-group">
-        <label>Cihaz Kodu (QR ID) *</label>
+        <label>Cihaz Kodu (QR ID — Otomatik Sıradaki)</label>
         <div class="input-with-btn">
-          <input type="text" id="y-id" placeholder="Örn: CHZ-001" oninput="renderModalQrPreview()" />
+          <input type="text" id="y-id" readonly tabindex="-1" aria-readonly="true" oninput="renderModalQrPreview()" />
           <button type="button" id="btn-change-qr" class="btn btn-sm btn-warning hidden" onclick="changeDeviceQRCode()">🔄 QR Değiştir</button>
         </div>
       </div>
@@ -440,27 +447,31 @@
       <button type="button" class="btn btn-success" style="margin-top:8px;" onclick="captureGaugePhoto()">📸 Fotoğraf Çek</button>
     </div>
     <div id="aiModePanel">
-      <div class="form-group"><label>Gemini API Anahtarı</label><input type="password" id="geminiApiKey" placeholder="API Anahtarınızı Yapıştırın" /></div>
       <div class="grid-2">
         <div class="form-group"><label>Sayaç Tipi</label><select id="aiMeterType"><option value="Manometre (Basınç)">Manometre (Basınç)</option><option value="Barometre (Atmosfer Basıncı)">Barometre (Atmosfer Basıncı)</option><option value="Termometre (Sıcaklık)">Termometre (Sıcaklık)</option></select></div>
         <div class="form-group"><label>Birim</label><select id="aiTargetUnit"><option value="bar">bar</option><option value="psi">psi</option><option value="mbar">mbar</option><option value="hPa">hPa</option><option value="°C">°C</option></select></div>
       </div>
-      <img id="aiPreviewImg" class="cam-preview hidden" style="margin-bottom:10px;" alt="Sayaç" />
-      <button type="button" class="btn btn-warning" id="btnAiRead" onclick="analyzeGaugeWithAI()">🔍 Değer Tanımla</button>
+
+      <button type="button" class="btn btn-warning" id="btnAiRead" style="margin-bottom:10px;" onclick="analyzeGaugeWithAI()">🔍 Değer Tanımla</button>
+
+      <div id="gaugeResultBox" class="hidden" style="margin-bottom:10px; padding:12px; background:#f8fafc; border:1px solid var(--border); border-radius:10px;">
+        <button type="button" class="btn btn-success" style="margin-bottom:10px;" onclick="applyGaugeValue()">✅ Değeri Forma Aktar</button>
+        <div style="font-size:1.35rem; font-weight:800; color:var(--primary);" id="gaugeResultText">-</div>
+        <div style="font-size:0.84rem; color:var(--muted); margin-top:4px;" id="gaugeResultDesc"></div>
+      </div>
+
+      <img id="aiPreviewImg" class="cam-preview hidden" alt="Sayaç" />
     </div>
     <div id="gaugeStatus" class="status-line"></div>
-    <div id="gaugeResultBox" class="hidden" style="margin-top:12px; padding:12px; background:#f8fafc; border:1px solid var(--border); border-radius:10px;">
-      <div style="font-size:1.35rem; font-weight:800; color:var(--primary);" id="gaugeResultText">-</div>
-      <div style="font-size:0.84rem; color:var(--muted); margin-top:4px;" id="gaugeResultDesc"></div>
-      <button type="button" class="btn btn-success" style="margin-top:10px;" onclick="applyGaugeValue()">✅ Değeri Forma Aktar</button>
-    </div>
   </div>
 </div>
 
 <script>
   const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyelvKDdZqlfT26F6X77Zwel0sSfOGG5G3m3zd8LrRmZgJZFfxy35xfnfHSOccsZyDV/exec";
+  const EMBEDDED_GEMINI_API_KEY = "AQ.Ab8RN6JCq0k4fnQb7jpJA4sjRbp3_2Pgj4sx5Mgcu1mKsVgcqA";
   const ADMIN_SIFRE = "1234";
   const LOCATION_STORAGE_KEY = "saha_konum_listesi_v1";
+  const DEVICE_ORDER_STORAGE_KEY = "saha_cihaz_sirasi_v1";
   const VISION_MODELS = [
     "gemini-3.5-flash-lite",
     "gemini-3.8-flash",
@@ -482,6 +493,7 @@
   let capturedDataUrl = null;
   let pendingNumericValue = null;
   let pendingReadMethod = "";
+  let draggedDeviceIndex = null;
 
   window.addEventListener("error", function(ev) {
     setDiag("JS Hatası: " + (ev.message || "Bilinmeyen hata"));
@@ -505,6 +517,21 @@
       month: "2-digit",
       year: "numeric"
     });
+  }
+
+  function getTodayIsoDate() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const d = String(now.getDate()).padStart(2, "0");
+    return y + "-" + m + "-" + d;
+  }
+
+  function applyDefaultTableFilters() {
+    const dateInput = document.getElementById("filtre-tarih");
+    const shiftSelect = document.getElementById("filtre-vardiya");
+    if (dateInput) dateInput.value = getTodayIsoDate();
+    if (shiftSelect) shiftSelect.value = "Sabah";
   }
 
   function refreshActiveDateField() {
@@ -618,10 +645,7 @@
   }
 
   function resetTableFilters() {
-    const dateInput = document.getElementById("filtre-tarih");
-    const shiftSelect = document.getElementById("filtre-vardiya");
-    if (dateInput) dateInput.value = "";
-    if (shiftSelect) shiftSelect.value = "Tümü";
+    applyDefaultTableFilters();
     renderOlcumTable();
   }
 
@@ -725,6 +749,7 @@
 
   function changeDeviceQRCode() {
     const input = document.getElementById("y-id");
+    input.readOnly = false;
     input.disabled = false;
     input.focus();
     input.select();
@@ -758,14 +783,54 @@
     holder.innerHTML = '<span style="font-weight:700; font-size:0.8rem;">' + escapeHtml(code) + "</span>";
   }
 
-  function getSortedDevicesByCode() {
-    return cihazListesi.slice().sort(function(a, b) {
-      return String(a.Cihaz_ID || "").trim().localeCompare(
-        String(b.Cihaz_ID || "").trim(),
-        "tr",
-        { numeric: true, sensitivity: "base" }
-      );
+  function getSavedDeviceOrderIds() {
+    try {
+      const raw = localStorage.getItem(DEVICE_ORDER_STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.map(function(x) { return String(x || "").trim(); }).filter(Boolean) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveDeviceOrderIds(orderIds) {
+    try {
+      localStorage.setItem(DEVICE_ORDER_STORAGE_KEY, JSON.stringify(orderIds));
+    } catch (e) {}
+  }
+
+  function getOrderedDevices() {
+    const savedIds = getSavedDeviceOrderIds();
+    if (!savedIds.length) {
+      return cihazListesi.slice();
+    }
+    const indexMap = new Map();
+    savedIds.forEach(function(id, idx) {
+      indexMap.set(id, idx);
     });
+    return cihazListesi.slice().sort(function(a, b) {
+      const idA = String(a.Cihaz_ID || "").trim();
+      const idB = String(b.Cihaz_ID || "").trim();
+      const posA = indexMap.has(idA) ? indexMap.get(idA) : Number.MAX_SAFE_INTEGER;
+      const posB = indexMap.has(idB) ? indexMap.get(idB) : Number.MAX_SAFE_INTEGER;
+      if (posA !== posB) return posA - posB;
+      return 0;
+    });
+  }
+
+  function generateNextDeviceCode() {
+    const nextNumber = cihazListesi.length + 1;
+    let candidateNum = nextNumber;
+    const existingSet = new Set(
+      cihazListesi.map(function(c) { return String(c.Cihaz_ID || "").trim().toUpperCase(); })
+    );
+    let candidate = "CHZ-" + String(candidateNum).padStart(3, "0");
+    while (existingSet.has(candidate.toUpperCase())) {
+      candidateNum++;
+      candidate = "CHZ-" + String(candidateNum).padStart(3, "0");
+    }
+    return candidate;
   }
 
   function normalizeModules(rawModules) {
@@ -813,11 +878,14 @@
 
   function openAddDeviceModal() {
     editingSatirNo = null;
-    document.getElementById("deviceModalTitle").innerText = "➕ Yeni Cihaz Ekle";
+    const nextCode = generateNextDeviceCode();
+    document.getElementById("deviceModalTitle").innerText = "➕ Yeni Cihaz Ekle (Sıra #" + (cihazListesi.length + 1) + ")";
     document.getElementById("btn-save-device-modal").innerText = "Cihazı Kaydet ve QR Oluştur";
     document.getElementById("btn-change-qr").classList.add("hidden");
-    document.getElementById("y-id").value = "";
-    document.getElementById("y-id").disabled = false;
+    const idInput = document.getElementById("y-id");
+    idInput.value = nextCode;
+    idInput.readOnly = true;
+    idInput.disabled = false;
     document.getElementById("y-ad").value = "";
     document.getElementById("y-konum").value = "";
     document.getElementById("y-min-s").value = "";
@@ -848,8 +916,10 @@
     document.getElementById("deviceModalTitle").innerText = "✏️ Cihazı Düzenle (" + cihaz.Cihaz_ID + ")";
     document.getElementById("btn-save-device-modal").innerText = "Değişiklikleri Kaydet";
     document.getElementById("btn-change-qr").classList.remove("hidden");
-    document.getElementById("y-id").value = cihaz.Cihaz_ID;
-    document.getElementById("y-id").disabled = false;
+    const idInput = document.getElementById("y-id");
+    idInput.value = cihaz.Cihaz_ID;
+    idInput.readOnly = true;
+    idInput.disabled = false;
     document.getElementById("y-ad").value = cihaz.Cihaz_Adi || "";
     document.getElementById("y-konum").value = cihaz.Konum || "";
     document.getElementById("y-min-s").value = cihaz.Min_Sicaklik !== undefined ? cihaz.Min_Sicaklik : "";
@@ -869,7 +939,9 @@
 
   function closeDeviceModal() {
     editingSatirNo = null;
-    document.getElementById("y-id").disabled = false;
+    const idInput = document.getElementById("y-id");
+    idInput.readOnly = true;
+    idInput.disabled = false;
     document.getElementById("konum-dropdown-list").classList.add("hidden");
     document.getElementById("deviceModal").classList.add("hidden");
   }
@@ -949,11 +1021,7 @@
 
   document.addEventListener("DOMContentLoaded", function() {
     refreshActiveDateField();
-    try {
-      const savedKey = localStorage.getItem("gemini_vision_key");
-      if (savedKey) document.getElementById("geminiApiKey").value = savedKey;
-    } catch (e) {}
-
+    applyDefaultTableFilters();
     toggleLimitFieldsByModules();
     const hasQrReader = typeof Html5Qrcode !== "undefined";
     const hasQrMaker = typeof QRCode !== "undefined";
@@ -1335,7 +1403,7 @@
 
   async function approveCurrentShiftFromTable() {
     const filteredRows = getFilteredMeasurements();
-    const shiftSelectVal = document.getElementById("filtre-vardiya") ? document.getElementById("filtre-vardiya").value : "Tümü";
+    const shiftSelectVal = document.getElementById("filtre-vardiya") ? document.getElementById("filtre-vardiya").value : "Sabah";
     const vardiyaAdi = (shiftSelectVal && shiftSelectVal !== "Tümü") ? shiftSelectVal : getActiveShift();
     const deviceCount = filteredRows.length;
 
@@ -1429,6 +1497,14 @@
         throw new Error(res.message || "Kayıt başarısız");
       }
 
+      if (!editingSatirNo) {
+        const orderIds = getOrderedDevices().map(function(c) { return String(c.Cihaz_ID || "").trim(); });
+        if (!orderIds.includes(id)) {
+          orderIds.push(id);
+          saveDeviceOrderIds(orderIds);
+        }
+      }
+
       closeDeviceModal();
       await loadAllData();
       alert(editingSatirNo ? "✅ Cihaz ve QR kod güncellendi, mevcut veriler korundu." : "✅ Yeni cihaz eklendi, mevcut veriler korundu.");
@@ -1440,24 +1516,100 @@
     }
   }
 
+  function applyDraggedOrder(fromIdx, toIdx) {
+    if (fromIdx === null || toIdx === null || fromIdx === toIdx) return;
+    const ordered = getOrderedDevices();
+    if (fromIdx < 0 || fromIdx >= ordered.length || toIdx < 0 || toIdx >= ordered.length) return;
+
+    const movedItem = ordered.splice(fromIdx, 1)[0];
+    ordered.splice(toIdx, 0, movedItem);
+
+    const newOrderIds = ordered.map(function(item) { return String(item.Cihaz_ID || "").trim(); });
+    saveDeviceOrderIds(newOrderIds);
+
+    const idToDevice = new Map();
+    cihazListesi.forEach(function(c) {
+      idToDevice.set(String(c.Cihaz_ID || "").trim(), c);
+    });
+    const reorderedAll = [];
+    newOrderIds.forEach(function(id) {
+      if (idToDevice.has(id)) {
+        reorderedAll.push(idToDevice.get(id));
+        idToDevice.delete(id);
+      }
+    });
+    idToDevice.forEach(function(val) { reorderedAll.push(val); });
+    cihazListesi = reorderedAll;
+
+    renderQRCodes();
+  }
+
   function renderQRCodes() {
     const container = document.getElementById("qr-container");
     if (!container) return;
     container.innerHTML = "";
+    draggedDeviceIndex = null;
 
-    const sortedDevices = getSortedDevicesByCode();
-    if (!sortedDevices.length) {
+    const orderedDevices = getOrderedDevices();
+    if (!orderedDevices.length) {
       container.innerHTML = '<p style="color:var(--muted); font-size:0.9rem;">Henüz kayıtlı cihaz bulunmuyor.</p>';
       return;
     }
 
-    sortedDevices.forEach(function(c, idx) {
+    orderedDevices.forEach(function(c, idx) {
+      const displayNo = idx + 1;
       const holderId = "qr-holder-" + idx;
       const box = document.createElement("div");
       box.className = "qr-box";
+      box.draggable = true;
+      box.dataset.orderIndex = String(idx);
+
+      box.addEventListener("dragstart", function(e) {
+        draggedDeviceIndex = idx;
+        box.classList.add("dragging");
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("text/plain", String(idx));
+        }
+      });
+
+      box.addEventListener("dragover", function(e) {
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+        if (draggedDeviceIndex !== null && draggedDeviceIndex !== idx) {
+          box.classList.add("drag-over");
+        }
+      });
+
+      box.addEventListener("dragleave", function() {
+        box.classList.remove("drag-over");
+      });
+
+      box.addEventListener("drop", function(e) {
+        e.preventDefault();
+        box.classList.remove("drag-over");
+        const fromRaw = e.dataTransfer ? e.dataTransfer.getData("text/plain") : "";
+        const fromIdx = draggedDeviceIndex !== null ? draggedDeviceIndex : parseInt(fromRaw, 10);
+        if (!isNaN(fromIdx)) {
+          applyDraggedOrder(fromIdx, idx);
+        }
+      });
+
+      box.addEventListener("dragend", function() {
+        draggedDeviceIndex = null;
+        container.querySelectorAll(".qr-box").forEach(function(el) {
+          el.classList.remove("dragging");
+          el.classList.remove("drag-over");
+        });
+      });
+
       const escapedId = String(c.Cihaz_ID || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
       const rowParam = c.Satir_No ? Number(c.Satir_No) : "null";
       box.innerHTML =
+        '<div class="qr-top-bar">' +
+          '<span class="qr-order-badge" title="Cihaz Sıra Numarası">#' + displayNo + "</span>" +
+          '<span class="qr-drag-handle" title="Sürükle Bırak">⋮⋮ Sıra ' + displayNo + "</span>" +
+        "</div>" +
         "<strong>" + escapeHtml(c.Cihaz_ID) + "</strong><br>" +
         "<small>" + escapeHtml(c.Cihaz_Adi) + "</small><br>" +
         '<span class="qr-mod-tag">' + escapeHtml(formatModuleLabels(c.Moduller)) + "</span>" +
@@ -1609,7 +1761,7 @@
 
   function printShiftReport() {
     const dateVal = document.getElementById("filtre-tarih") ? document.getElementById("filtre-tarih").value : "";
-    const shiftVal = document.getElementById("filtre-vardiya") ? document.getElementById("filtre-vardiya").value : "Tümü";
+    const shiftVal = document.getElementById("filtre-vardiya") ? document.getElementById("filtre-vardiya").value : "Sabah";
     const filteredCount = getFilteredMeasurements().length;
     const metaEl = document.getElementById("print-meta-info");
     if (metaEl) {
@@ -1706,7 +1858,7 @@
     const img = document.getElementById("aiPreviewImg");
     img.src = capturedDataUrl;
     img.classList.remove("hidden");
-    document.getElementById("gaugeStatus").innerText = "Fotoğraf çekildi. 'Değer Tanımla' butonuna basın.";
+    document.getElementById("gaugeStatus").innerText = "Fotoğraf çekildi. Üstteki 'Değer Tanımla' butonuna basın.";
   }
 
   function parseNumberSafe(val) {
@@ -1718,12 +1870,15 @@
   }
 
   async function analyzeGaugeWithAI() {
-    const apiKey = document.getElementById("geminiApiKey").value.trim();
-    if (!apiKey || !capturedDataUrl) {
-      document.getElementById("gaugeStatus").innerText = "API anahtarı ve çekilmiş fotoğraf gerekli.";
+    const apiKey = String(EMBEDDED_GEMINI_API_KEY || "").trim();
+    if (!apiKey) {
+      document.getElementById("gaugeStatus").innerText = "Uygulamada gömülü Gemini API anahtarı (EMBEDDED_GEMINI_API_KEY) tanımlanmamış.";
       return;
     }
-    try { localStorage.setItem("gemini_vision_key", apiKey); } catch (e) {}
+    if (!capturedDataUrl) {
+      document.getElementById("gaugeStatus").innerText = "Önce çekilmiş bir sayaç fotoğrafı gerekli.";
+      return;
+    }
     const meterType = document.getElementById("aiMeterType").value;
     const targetUnit = document.getElementById("aiTargetUnit").value;
     const base64Data = capturedDataUrl.split(",")[1];
