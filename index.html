@@ -66,7 +66,6 @@
     .badge { padding: 3px 6px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; color: #fff; display: inline-block; max-width: 100%; white-space: normal; text-align: center; }
     .bg-ok { background: var(--success); }
     .bg-alarm { background: var(--danger); }
-    .bg-pending { background: var(--warn); }
     .qr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 12px; margin-top: 12px; }
     .qr-box { border: 1px solid var(--border); padding: 12px; text-align: center; border-radius: 10px; background: #fff; }
     .qr-box .qr-holder { margin: 8px auto; display: flex; justify-content: center; align-items: center; min-height: 110px; }
@@ -216,10 +215,27 @@
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px;" class="no-print">
           <div style="display:flex; gap:8px; flex-wrap:wrap; flex:1;">
             <button type="button" class="btn btn-sm btn-success" onclick="openAddDeviceModal()">➕ Yeni Cihaz Ekle</button>
-            <button type="button" class="btn btn-sm" onclick="switchAdminSubView('shifts')">🕒 Tamamlanan Vardiya Kayıtları</button>
             <button type="button" class="btn btn-sm" onclick="switchAdminSubView('qr')">🏷️ Karekod Etiketleri</button>
           </div>
           <button type="button" class="btn btn-sm btn-secondary" onclick="logoutAdmin()">Çıkış Yap</button>
+        </div>
+
+        <div class="card no-print">
+          <h3 style="margin-top:0; font-size:1rem;">🕒 Tamamlanan Vardiya Kontrol Kayıtları</h3>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tarih/Saat</th>
+                  <th>Vardiya</th>
+                  <th>Onaylayan Personel</th>
+                  <th>Kontrol Edilen Cihaz</th>
+                  <th>Durum</th>
+                </tr>
+              </thead>
+              <tbody id="vardiya-onay-body"></tbody>
+            </table>
+          </div>
         </div>
 
         <div class="card">
@@ -227,7 +243,7 @@
             <h3 style="margin:0; font-size:1rem;">📋 Cihaz Veri ve Saat Kayıtları (Son 300)</h3>
             <div class="table-actions no-print">
               <button type="button" id="btn-listeyi-temizle" class="btn btn-sm btn-danger" onclick="clearCurrentShiftMeasurements()">🧹 Listeyi Temizle</button>
-              <button type="button" id="btn-kontrol-edildi-tablo" class="btn btn-sm btn-success" onclick="approveCurrentShiftFromTable()">✅ Onay</button>
+              <button type="button" id="btn-kontrol-edildi-tablo" class="btn btn-sm btn-success" onclick="approveCurrentShiftFromTable()">✅ Kontrol edildi</button>
               <button type="button" class="btn btn-sm btn-secondary" onclick="printShiftReport()">📄 Vardiya Raporu PDF Yazdır</button>
             </div>
           </div>
@@ -285,33 +301,6 @@
           <div class="sign-box">
             <strong>Kontrol Eden Yönetici / Sorumlu</strong><br />
             Ad Soyad & İmza: ___________________________
-          </div>
-        </div>
-      </div>
-
-      <div id="admin-shifts-view" class="hidden">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px;" class="no-print">
-          <button type="button" class="btn btn-sm btn-secondary" onclick="switchAdminSubView('main')">← Yönetici Paneli</button>
-          <button type="button" class="btn btn-sm btn-secondary" onclick="logoutAdmin()">Çıkış Yap</button>
-        </div>
-
-        <div class="card">
-          <h3 style="margin-top:0; font-size:1rem;">🕒 Tamamlanan Vardiya Kontrol Kayıtları</h3>
-          <div style="overflow-x:auto;">
-            <table>
-              <thead>
-                <tr>
-                  <th>Tarih/Saat</th>
-                  <th>Vardiya</th>
-                  <th>Saha Personeli</th>
-                  <th>Onaylayan Personel</th>
-                  <th>Kontrol Edilen Cihaz</th>
-                  <th>Durum</th>
-                  <th>Onay</th>
-                </tr>
-              </thead>
-              <tbody id="vardiya-onay-body"></tbody>
-            </table>
           </div>
         </div>
       </div>
@@ -535,42 +524,15 @@
 
   function normalizeStatusLabel(statusVal) {
     const clean = String(statusVal || "").trim();
-    if (!clean || clean.toLocaleUpperCase("tr-TR") === "NORMAL") return "Kontrol Edildi";
+    if (!clean || clean.toUpperCase() === "NORMAL") return "Kontrol Edildi";
     return clean;
   }
 
-  function isTickApproved(tickVal, rowObj) {
-    if (tickVal === true) return true;
+  function isTickApproved(tickVal) {
     const clean = String(tickVal === undefined || tickVal === null ? "" : tickVal).trim();
-    if (clean && clean !== "-") {
-      const upper = clean.toLocaleUpperCase("tr-TR");
-      if (
-        upper === "ONAYLANDI" ||
-        upper === "EVET" ||
-        upper === "TRUE" ||
-        upper === "1" ||
-        upper === "KONTROL EDİLDİ" ||
-        upper === "KONTROL EDILDI" ||
-        upper === "TAMAMLANDI" ||
-        upper === "OK" ||
-        clean === "✓" ||
-        clean === "✔" ||
-        clean === "✅"
-      ) {
-        return true;
-      }
-    }
-    if (rowObj) {
-      const durumClean = String(rowObj.Durum || "").trim().toLocaleUpperCase("tr-TR");
-      const sVal = String(rowObj.Sicaklik ?? "").trim();
-      const bVal = String(rowObj.Basinc ?? "").trim();
-      const noSicaklik = !sVal || sVal === "-";
-      const noBasinc = !bVal || bVal === "-";
-      if (noSicaklik && noBasinc && (durumClean === "KONTROL EDİLDİ" || durumClean === "KONTROL EDILDI" || durumClean === "NORMAL" || durumClean === "TAMAMLANDI" || durumClean === "ONAYLANDI")) {
-        return true;
-      }
-    }
-    return false;
+    if (!clean || clean === "-") return false;
+    const upper = clean.toUpperCase();
+    return upper === "ONAYLANDI" || upper === "EVET" || upper === "TRUE" || upper === "1" || upper === "KONTROL EDİLDİ" || upper === "TAMAMLANDI" || clean === "✓";
   }
 
   function normalizeTickLabel(tickVal) {
@@ -585,13 +547,6 @@
     const match = str.match(/^(\d{2})\.(\d{2})\.(\d{4})/);
     if (!match) return "";
     return match[3] + "-" + match[2] + "-" + match[1];
-  }
-
-  function extractDayKeyFromRecord(tarihSaatStr) {
-    const str = String(tarihSaatStr || "").trim();
-    const match = str.match(/^(\d{2}\.\d{2}\.\d{4})/);
-    if (match) return match[1];
-    return str.split(" ")[0] || "";
   }
 
   function getFilteredMeasurements() {
@@ -632,12 +587,10 @@
   }
 
   function switchAdminSubView(viewName) {
-    document.getElementById("admin-main-view").classList.toggle("hidden", viewName !== "main");
-    document.getElementById("admin-shifts-view").classList.toggle("hidden", viewName !== "shifts");
-    document.getElementById("admin-qr-view").classList.toggle("hidden", viewName !== "qr");
-    if (viewName === "shifts") {
-      renderShiftApprovalsTable();
-    } else if (viewName === "qr") {
+    const showQr = viewName === "qr";
+    document.getElementById("admin-main-view").classList.toggle("hidden", showQr);
+    document.getElementById("admin-qr-view").classList.toggle("hidden", !showQr);
+    if (showQr) {
       renderQRCodes();
     }
   }
@@ -1271,10 +1224,8 @@
       const res = await callBackend("completeShift", {
         vardiya: getActiveShift(),
         personel: personelAdi,
-        saha_personeli: personelAdi,
         cihaz_sayisi: cihazListesi.length,
-        durum: "TAMAMLANDI",
-        onay: ""
+        durum: "Onaylandı"
       });
       if (res && res.status === "error") {
         throw new Error(res.message || "Vardiya kaydı başarısız");
@@ -1284,7 +1235,7 @@
       closeShiftCompleteModal();
       renderShiftProgress();
       await loadAllData();
-      alert("✅ Vardiya kontrol kaydı tamamlandı.");
+      alert("✅ Vardiya kontrol kaydı tamamlandı ve onaylandı.");
     } catch (err) {
       alert("Hata: " + (err && err.message ? err.message : err));
     } finally {
@@ -1350,10 +1301,8 @@
         const res = await callBackend("completeShift", {
           vardiya: vardiyaAdi,
           personel: "Yönetici Onayı",
-          onaylayan_personel: "Yönetici Onayı",
           cihaz_sayisi: deviceCount,
-          durum: "Onaylandı",
-          onay: "Onaylandı"
+          durum: "Onaylandı"
         });
         if (res && res.status === "error") {
           throw new Error(res.message || "Onay kaydı başarısız");
@@ -1369,10 +1318,9 @@
             minute: "2-digit"
           }),
           Vardiya: vardiyaAdi,
-          Onaylayan_Personel: "Yönetici Onayı",
+          Personel: "Yönetici Onayı",
           Cihaz_Sayisi: deviceCount,
-          Durum: "Onaylandı",
-          Onay: "Onaylandı"
+          Durum: "Onaylandı"
         });
         renderShiftApprovalsTable();
       }
@@ -1382,7 +1330,7 @@
     } finally {
       if (btn) {
         btn.disabled = false;
-        btn.innerText = "✅ Onay";
+        btn.innerText = "✅ Kontrol edildi";
       }
     }
   }
@@ -1477,96 +1425,24 @@
     });
   }
 
-  function buildMergedShiftRows() {
-    const groups = new Map();
-
-    vardiyaOnayListesi.forEach(function(v) {
-      const dayKey = extractDayKeyFromRecord(v.Tarih_Saat) || String(v.Tarih_Saat || "");
-      const shiftName = String(v.Vardiya || "-").trim() || "-";
-      const groupKey = dayKey + "||" + shiftName;
-
-      if (!groups.has(groupKey)) {
-        groups.set(groupKey, {
-          tarihSaat: String(v.Tarih_Saat || "-"),
-          vardiya: shiftName,
-          sahaPersoneli: "",
-          onaylayanPersonel: "",
-          cihazSayisi: v.Cihaz_Sayisi ?? "-",
-          durum: "",
-          onay: ""
-        });
-      }
-
-      const row = groups.get(groupKey);
-      if (v.Tarih_Saat) row.tarihSaat = String(v.Tarih_Saat);
-      if (v.Cihaz_Sayisi !== undefined && v.Cihaz_Sayisi !== null && v.Cihaz_Sayisi !== "") {
-        row.cihazSayisi = v.Cihaz_Sayisi;
-      }
-
-      const rawPersonel = String(v.Personel || v.Saha_Personeli || "").trim();
-      const rawApprover = String(v.Onaylayan_Personel || "").trim();
-      const rawStatus = String(v.Durum || "").trim();
-      const rawOnay = String(v.Onay || "").trim();
-      const statusUpper = rawStatus.toLocaleUpperCase("tr-TR");
-      const isApproverEntry =
-        Boolean(rawApprover) ||
-        rawPersonel.toLocaleUpperCase("tr-TR") === "YÖNETİCİ ONAYI" ||
-        statusUpper === "ONAYLANDI";
-
-      if (isApproverEntry) {
-        row.onaylayanPersonel = rawApprover || rawPersonel || "Yönetici Onayı";
-        row.onay = "Onaylandı";
-      } else {
-        if (rawPersonel) row.sahaPersoneli = rawPersonel;
-        if (rawStatus) row.durum = rawStatus;
-      }
-
-      if (rawOnay && rawOnay.toLocaleUpperCase("tr-TR") === "ONAYLANDI") {
-        row.onay = "Onaylandı";
-      }
-    });
-
-    return Array.from(groups.values()).map(function(r) {
-      const durumText = r.durum || (r.onay === "Onaylandı" ? "Onaylandı" : "TAMAMLANDI");
-      const onayText = r.onay === "Onaylandı" ? "Onaylandı" : "-";
-      return {
-        tarihSaat: r.tarihSaat,
-        vardiya: r.vardiya,
-        sahaPersoneli: r.sahaPersoneli || "-",
-        onaylayanPersonel: r.onaylayanPersonel || "-",
-        cihazSayisi: r.cihazSayisi,
-        durum: durumText,
-        onay: onayText
-      };
-    });
-  }
-
   function renderShiftApprovalsTable() {
     const tbody = document.getElementById("vardiya-onay-body");
     if (!tbody) return;
     tbody.innerHTML = "";
 
-    const mergedRows = buildMergedShiftRows();
-    if (!mergedRows.length) {
-      tbody.innerHTML = '<tr><td colspan="7" style="color:var(--muted);">Henüz tamamlanmış vardiya kaydı yok.</td></tr>';
+    if (!vardiyaOnayListesi.length) {
+      tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">Henüz tamamlanmış vardiya kaydı yok.</td></tr>';
       return;
     }
 
-    mergedRows.forEach(function(r) {
-      const durumBadgeClass = r.durum.toLocaleUpperCase("tr-TR") === "ONAYLANDI" ? "bg-ok" : "bg-pending";
-      const onayCell = r.onay === "Onaylandı"
-        ? '<span class="badge bg-ok">Onaylandı</span>'
-        : '<span style="color:var(--muted);">-</span>';
-
+    vardiyaOnayListesi.forEach(function(v) {
       tbody.innerHTML +=
         "<tr>" +
-        "<td>" + escapeHtml(r.tarihSaat) + "</td>" +
-        "<td><strong>" + escapeHtml(r.vardiya) + "</strong></td>" +
-        "<td>" + escapeHtml(r.sahaPersoneli) + "</td>" +
-        "<td>" + escapeHtml(r.onaylayanPersonel) + "</td>" +
-        "<td>" + escapeHtml(r.cihazSayisi) + " cihaz</td>" +
-        '<td><span class="badge ' + durumBadgeClass + '">' + escapeHtml(r.durum) + "</span></td>" +
-        "<td>" + onayCell + "</td>" +
+        "<td>" + escapeHtml(v.Tarih_Saat) + "</td>" +
+        "<td><strong>" + escapeHtml(v.Vardiya || "-") + "</strong></td>" +
+        "<td>" + escapeHtml(v.Personel || "-") + "</td>" +
+        "<td>" + escapeHtml(v.Cihaz_Sayisi ?? "-") + " cihaz</td>" +
+        '<td><span class="badge bg-ok">' + escapeHtml(v.Durum || "Onaylandı") + "</span></td>" +
         "</tr>";
     });
   }
@@ -1586,7 +1462,7 @@
       const durumText = normalizeStatusLabel(o.Durum);
       const isAlarm = durumText === "LİMİT DIŞI";
       const badgeClass = isAlarm ? "bg-alarm" : "bg-ok";
-      const tikApproved = isTickApproved(o.Tik_Onay, o);
+      const tikApproved = isTickApproved(o.Tik_Onay);
       const tikText = normalizeTickLabel(o.Tik_Onay);
       const tikCell = tikApproved
         ? '<span class="tick-mark-badge" title="Kontrol Edildi">✓</span>'
