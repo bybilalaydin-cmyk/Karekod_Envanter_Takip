@@ -570,21 +570,31 @@
       throw new Error("SCRIPT_URL tanımlı değil.");
     }
 
-    if (actionName === "getData") {
-      const sep = SCRIPT_URL.includes("?") ? "&" : "?";
-      const resp = await fetch(SCRIPT_URL + sep + "action=getData", { method: "GET" });
+    try {
+      if (actionName === "getData") {
+        const sep = SCRIPT_URL.includes("?") ? "&" : "?";
+        const resp = await fetch(SCRIPT_URL + sep + "action=getData", {
+          method: "GET",
+          redirect: "follow"
+        });
+        if (!resp.ok) throw new Error("HTTP " + resp.status);
+        return parseServerResponse(await resp.text());
+      }
+
+      const bodyObj = Object.assign({ action: actionName }, payload || {});
+      const resp = await fetch(SCRIPT_URL, {
+        method: "POST",
+        redirect: "follow",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(bodyObj)
+      });
       if (!resp.ok) throw new Error("HTTP " + resp.status);
       return parseServerResponse(await resp.text());
+    } catch (err) {
+      const detail = (err && err.name ? err.name + ": " : "") + (err && err.message ? err.message : String(err));
+      setDiag("İstek hatası (" + actionName + "): " + detail);
+      throw new Error(detail + " | Hedef: /exec");
     }
-
-    const bodyObj = Object.assign({ action: actionName }, payload || {});
-    const resp = await fetch(SCRIPT_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify(bodyObj)
-    });
-    if (!resp.ok) throw new Error("HTTP " + resp.status);
-    return parseServerResponse(await resp.text());
   }
 
   document.addEventListener("DOMContentLoaded", function() {
