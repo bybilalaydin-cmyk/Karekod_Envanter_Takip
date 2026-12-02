@@ -19,7 +19,7 @@
     .container { max-width: 980px; margin: 12px auto; padding: 0 12px; width: 100%; }
     .card { background: var(--card); padding: 14px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.05); margin-bottom: 14px; }
     .hidden { display: none !important; }
-    .form-group { margin-bottom: 12px; }
+    .form-group { margin-bottom: 12px; position: relative; }
     label { display: block; font-weight: 600; margin-bottom: 5px; font-size: 0.88rem; color: #334155; }
     input, select, textarea { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 16px; background: #fff; }
     textarea { min-height: 68px; }
@@ -47,6 +47,11 @@
     .input-with-btn { display: flex; gap: 8px; align-items: stretch; }
     .input-with-btn input { flex: 1; margin: 0; min-width: 0; }
     .input-with-btn button { width: auto; white-space: nowrap; padding: 0 12px; font-size: 0.85rem; flex-shrink: 0; }
+    .location-dropdown { position: absolute; left: 0; right: 0; top: 100%; margin-top: 4px; background: #fff; border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 20px rgba(15,23,42,.14); z-index: 1200; max-height: 200px; overflow-y: auto; }
+    .location-option { padding: 10px 12px; font-size: 0.9rem; cursor: pointer; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between; align-items: center; }
+    .location-option:last-child { border-bottom: none; }
+    .location-option:hover { background: #eff6ff; color: var(--primary); font-weight: 600; }
+    .qr-preview-box { display: flex; align-items: center; gap: 12px; padding: 10px; border: 1px dashed var(--border); border-radius: 10px; background: #f8fafc; margin-bottom: 12px; }
     #reader { width: 100%; max-width: 400px; margin: 0 auto 12px; border-radius: 10px; overflow: hidden; }
     table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.84rem; }
     th, td { border-bottom: 1px solid #e2e8f0; padding: 8px 6px; text-align: left; white-space: nowrap; }
@@ -222,7 +227,6 @@
                 <th>Sıcaklık</th>
                 <th>Basınç</th>
                 <th>Durum</th>
-                <th>Yöntem</th>
                 <th>Not</th>
               </tr>
             </thead>
@@ -252,7 +256,7 @@
         </div>
 
         <div class="card">
-          <h3 style="margin-top:0; font-size:1rem;">🏷️ Kayıtlı Cihazlar ve Karekod Etiketleri</h3>
+          <h3 style="margin-top:0; font-size:1rem;">🏷️ Kayıtlı Cihazlar ve Karekod Etiketleri (Cihaz Koduna Göre Artan)</h3>
           <div id="qr-container" class="qr-grid"></div>
         </div>
       </div>
@@ -285,7 +289,10 @@
     <div class="grid-2">
       <div class="form-group">
         <label>Cihaz Kodu (QR ID) *</label>
-        <input type="text" id="y-id" placeholder="Örn: CHZ-001" />
+        <div class="input-with-btn">
+          <input type="text" id="y-id" placeholder="Örn: CHZ-001" oninput="renderModalQrPreview()" />
+          <button type="button" id="btn-change-qr" class="btn btn-sm btn-warning hidden" onclick="changeDeviceQRCode()">🔄 QR Değiştir</button>
+        </div>
       </div>
       <div class="form-group">
         <label>Cihaz Adı *</label>
@@ -293,9 +300,21 @@
       </div>
     </div>
 
+    <div id="modal-qr-preview-wrap" class="qr-preview-box hidden">
+      <div id="modal-qr-preview-holder"></div>
+      <div>
+        <div style="font-weight:700; font-size:0.9rem;" id="modal-qr-preview-code">-</div>
+        <div style="font-size:0.78rem; color:var(--muted);">Kaydedildiğinde QR etiket güncellenir.</div>
+      </div>
+    </div>
+
     <div class="form-group">
-      <label>Bulunduğu Konum / Birim</label>
-      <input type="text" id="y-konum" placeholder="Örn: Kazan Dairesi" />
+      <label for="y-konum">Bulunduğu Konum / Birim</label>
+      <div class="input-with-btn">
+        <input type="text" id="y-konum" placeholder="Konum girin veya listeden seçin..." autocomplete="off" onblur="saveCurrentLocationInput()" />
+        <button type="button" class="btn btn-sm btn-secondary" onclick="toggleLocationDropdown()">▼ Seç</button>
+      </div>
+      <div id="konum-dropdown-list" class="location-dropdown hidden"></div>
     </div>
 
     <div class="form-group">
@@ -388,6 +407,7 @@
 <script>
   const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyelvKDdZqlfT26F6X77Zwel0sSfOGG5G3m3zd8LrRmZgJZFfxy35xfnfHSOccsZyDV/exec";
   const ADMIN_SIFRE = "1234";
+  const LOCATION_STORAGE_KEY = "saha_konum_listesi_v1";
   const VISION_MODELS = [
     "gemini-3.5-flash-lite",
     "gemini-3.8-flash",
@@ -417,6 +437,18 @@
     setDiag("JS Hatası: " + (ev.message || "Bilinmeyen hata"));
   });
 
+  document.addEventListener("click", function(e) {
+    const dropdown = document.getElementById("konum-dropdown-list");
+    const konumInput = document.getElementById("y-konum");
+    if (!dropdown || dropdown.classList.contains("hidden")) return;
+    const clickedInside = (konumInput && konumInput.contains(e.target)) ||
+      dropdown.contains(e.target) ||
+      (e.target && e.target.closest && e.target.closest('[onclick="toggleLocationDropdown()"]'));
+    if (!clickedInside) {
+      dropdown.classList.add("hidden");
+    }
+  });
+
   function setDiag(msg) {
     const el = document.getElementById("diag-box");
     if (el) el.innerText = "Durum: " + msg;
@@ -442,6 +474,16 @@
     return clean;
   }
 
+  function normalizeTickLabel(tickVal) {
+    const clean = String(tickVal === undefined || tickVal === null ? "" : tickVal).trim();
+    if (!clean || clean === "-") return "-";
+    const upper = clean.toUpperCase();
+    if (upper === "ONAYLANDI" || upper === "EVET" || upper === "TRUE" || upper === "1" || upper === "KONTROL EDİLDİ" || upper === "TAMAMLANDI") {
+      return "Kontrol Edildi";
+    }
+    return clean;
+  }
+
   function onShiftChange() {
     checkedInCurrentShift.clear();
     renderShiftProgress();
@@ -454,6 +496,132 @@
     if (showQr) {
       renderQRCodes();
     }
+  }
+
+  function getSavedLocations() {
+    const set = new Set();
+    try {
+      const raw = localStorage.getItem(LOCATION_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          parsed.forEach(function(loc) {
+            const clean = String(loc || "").trim();
+            if (clean) set.add(clean);
+          });
+        }
+      }
+    } catch (e) {}
+
+    cihazListesi.forEach(function(c) {
+      const clean = String(c.Konum || "").trim();
+      if (clean) set.add(clean);
+    });
+
+    return Array.from(set).sort(function(a, b) {
+      return a.localeCompare(b, "tr", { numeric: true, sensitivity: "base" });
+    });
+  }
+
+  function addLocationToStorage(locText) {
+    const clean = String(locText || "").trim();
+    if (!clean) return;
+    let list = [];
+    try {
+      const raw = localStorage.getItem(LOCATION_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) list = parsed.map(function(x) { return String(x || "").trim(); }).filter(Boolean);
+      }
+    } catch (e) {}
+    if (!list.includes(clean)) {
+      list.push(clean);
+      try {
+        localStorage.setItem(LOCATION_STORAGE_KEY, JSON.stringify(list));
+      } catch (e) {}
+    }
+  }
+
+  function saveCurrentLocationInput() {
+    const val = document.getElementById("y-konum").value.trim();
+    if (val) {
+      addLocationToStorage(val);
+    }
+  }
+
+  function selectLocationOption(locValue) {
+    const input = document.getElementById("y-konum");
+    input.value = locValue;
+    addLocationToStorage(locValue);
+    document.getElementById("konum-dropdown-list").classList.add("hidden");
+  }
+
+  function toggleLocationDropdown() {
+    saveCurrentLocationInput();
+    const dropdown = document.getElementById("konum-dropdown-list");
+    if (!dropdown.classList.contains("hidden")) {
+      dropdown.classList.add("hidden");
+      return;
+    }
+
+    const locations = getSavedLocations();
+    if (!locations.length) {
+      dropdown.innerHTML = '<div class="location-option" style="color:var(--muted); cursor:default;">Henüz kayıtlı konum yok. Önce manuel konum girin.</div>';
+    } else {
+      dropdown.innerHTML = locations.map(function(loc) {
+        const escapedJs = loc.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+        return '<div class="location-option" onclick="selectLocationOption(\'' + escapedJs + '\')">' +
+          '<span>📍 ' + escapeHtml(loc) + '</span>' +
+          '<span style="font-size:0.75rem; color:var(--primary);">Seç</span>' +
+          '</div>';
+      }).join("");
+    }
+    dropdown.classList.remove("hidden");
+  }
+
+  function changeDeviceQRCode() {
+    const input = document.getElementById("y-id");
+    input.disabled = false;
+    input.focus();
+    input.select();
+    renderModalQrPreview();
+    setDiag("Yeni Cihaz Kodu (QR ID) yazabilirsiniz.");
+  }
+
+  function renderModalQrPreview() {
+    const code = document.getElementById("y-id").value.trim();
+    const wrap = document.getElementById("modal-qr-preview-wrap");
+    const holder = document.getElementById("modal-qr-preview-holder");
+    const label = document.getElementById("modal-qr-preview-code");
+    if (!wrap || !holder || !label) return;
+
+    if (!code) {
+      wrap.classList.add("hidden");
+      holder.innerHTML = "";
+      label.innerText = "-";
+      return;
+    }
+
+    wrap.classList.remove("hidden");
+    label.innerText = "QR Kod: " + code;
+    holder.innerHTML = "";
+    if (typeof QRCode !== "undefined") {
+      try {
+        new QRCode(holder, { text: code, width: 68, height: 68 });
+        return;
+      } catch (e) {}
+    }
+    holder.innerHTML = '<span style="font-weight:700; font-size:0.8rem;">' + escapeHtml(code) + "</span>";
+  }
+
+  function getSortedDevicesByCode() {
+    return cihazListesi.slice().sort(function(a, b) {
+      return String(a.Cihaz_ID || "").trim().localeCompare(
+        String(b.Cihaz_ID || "").trim(),
+        "tr",
+        { numeric: true, sensitivity: "base" }
+      );
+    });
   }
 
   function normalizeModules(rawModules) {
@@ -503,6 +671,7 @@
     editingSatirNo = null;
     document.getElementById("deviceModalTitle").innerText = "➕ Yeni Cihaz Ekle";
     document.getElementById("btn-save-device-modal").innerText = "Cihazı Kaydet ve QR Oluştur";
+    document.getElementById("btn-change-qr").classList.add("hidden");
     document.getElementById("y-id").value = "";
     document.getElementById("y-id").disabled = false;
     document.getElementById("y-ad").value = "";
@@ -511,17 +680,22 @@
     document.getElementById("y-max-s").value = "";
     document.getElementById("y-min-b").value = "";
     document.getElementById("y-max-b").value = "";
+    document.getElementById("konum-dropdown-list").classList.add("hidden");
 
     document.getElementById("mod-opt-tik").checked = false;
     document.getElementById("mod-opt-sicaklik").checked = false;
     document.getElementById("mod-opt-basinc").checked = false;
     toggleLimitFieldsByModules();
+    renderModalQrPreview();
 
     document.getElementById("deviceModal").classList.remove("hidden");
   }
 
-  function openEditDeviceModal(index) {
-    const cihaz = cihazListesi[index];
+  function openEditDeviceModalById(cihazId, satirNo) {
+    const cihaz = cihazListesi.find(function(c) {
+      if (satirNo && Number(c.Satir_No) === Number(satirNo)) return true;
+      return String(c.Cihaz_ID).trim() === String(cihazId).trim();
+    });
     if (!cihaz) return;
 
     editingSatirNo = cihaz.Satir_No || null;
@@ -529,6 +703,7 @@
 
     document.getElementById("deviceModalTitle").innerText = "✏️ Cihazı Düzenle (" + cihaz.Cihaz_ID + ")";
     document.getElementById("btn-save-device-modal").innerText = "Değişiklikleri Kaydet";
+    document.getElementById("btn-change-qr").classList.remove("hidden");
     document.getElementById("y-id").value = cihaz.Cihaz_ID;
     document.getElementById("y-id").disabled = false;
     document.getElementById("y-ad").value = cihaz.Cihaz_Adi || "";
@@ -537,11 +712,13 @@
     document.getElementById("y-max-s").value = cihaz.Max_Sicaklik !== undefined ? cihaz.Max_Sicaklik : "";
     document.getElementById("y-min-b").value = cihaz.Min_Basinc !== undefined ? cihaz.Min_Basinc : "";
     document.getElementById("y-max-b").value = cihaz.Max_Basinc !== undefined ? cihaz.Max_Basinc : "";
+    document.getElementById("konum-dropdown-list").classList.add("hidden");
 
     document.getElementById("mod-opt-tik").checked = mods.includes("tik");
     document.getElementById("mod-opt-sicaklik").checked = mods.includes("sicaklik");
     document.getElementById("mod-opt-basinc").checked = mods.includes("basinc");
     toggleLimitFieldsByModules();
+    renderModalQrPreview();
 
     document.getElementById("deviceModal").classList.remove("hidden");
   }
@@ -549,6 +726,7 @@
   function closeDeviceModal() {
     editingSatirNo = null;
     document.getElementById("y-id").disabled = false;
+    document.getElementById("konum-dropdown-list").classList.add("hidden");
     document.getElementById("deviceModal").classList.add("hidden");
   }
 
@@ -704,6 +882,10 @@
       olcumListesi = Array.isArray(data.olcumler) ? data.olcumler : [];
       vardiyaOnayListesi = Array.isArray(data.vardiyaOnaylari) ? data.vardiyaOnaylari : [];
 
+      cihazListesi.forEach(function(c) {
+        if (c.Konum) addLocationToStorage(c.Konum);
+      });
+
       renderShiftProgress();
       renderQRCodes();
       renderOlcumTable();
@@ -856,7 +1038,7 @@
         cihaz_id: seciliCihaz.Cihaz_ID,
         cihaz_adi: seciliCihaz.Cihaz_Adi,
         moduller: seciliModuller,
-        tik_onay: hasTik ? (tikOnay ? "ONAYLANDI" : "HAYIR") : "-",
+        tik_onay: hasTik ? (tikOnay ? "Kontrol Edildi" : "-") : "-",
         sicaklik: hasS ? sicaklik : "-",
         basinc: hasB ? basinc : "-",
         durum: durum,
@@ -936,6 +1118,7 @@
   async function saveDeviceFromModal() {
     const id = document.getElementById("y-id").value.trim();
     const ad = document.getElementById("y-ad").value.trim();
+    const konum = document.getElementById("y-konum").value.trim();
     const moduller = getSelectedModulesForDeviceForm();
 
     if (!id || !ad) {
@@ -947,11 +1130,15 @@
       return;
     }
 
+    if (konum) {
+      addLocationToStorage(konum);
+    }
+
     const payload = {
       satir_no: editingSatirNo,
       cihaz_id: id,
       cihaz_adi: ad,
-      konum: document.getElementById("y-konum").value.trim(),
+      konum: konum,
       moduller: moduller,
       min_sicaklik: parseFloat(document.getElementById("y-min-s").value) || 0,
       max_sicaklik: parseFloat(document.getElementById("y-max-s").value) || 100,
@@ -972,7 +1159,7 @@
 
       closeDeviceModal();
       await loadAllData();
-      alert(editingSatirNo ? "✅ Cihaz güncellendi, mevcut veriler korundu." : "✅ Yeni cihaz eklendi, mevcut veriler korundu.");
+      alert(editingSatirNo ? "✅ Cihaz ve QR kod güncellendi, mevcut veriler korundu." : "✅ Yeni cihaz eklendi, mevcut veriler korundu.");
     } catch (err) {
       alert("Hata: " + (err && err.message ? err.message : err));
     } finally {
@@ -986,22 +1173,25 @@
     if (!container) return;
     container.innerHTML = "";
 
-    if (!cihazListesi.length) {
+    const sortedDevices = getSortedDevicesByCode();
+    if (!sortedDevices.length) {
       container.innerHTML = '<p style="color:var(--muted); font-size:0.9rem;">Henüz kayıtlı cihaz bulunmuyor.</p>';
       return;
     }
 
-    cihazListesi.forEach(function(c, idx) {
+    sortedDevices.forEach(function(c, idx) {
       const holderId = "qr-holder-" + idx;
       const box = document.createElement("div");
       box.className = "qr-box";
+      const escapedId = String(c.Cihaz_ID || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+      const rowParam = c.Satir_No ? Number(c.Satir_No) : "null";
       box.innerHTML =
         "<strong>" + escapeHtml(c.Cihaz_ID) + "</strong><br>" +
         "<small>" + escapeHtml(c.Cihaz_Adi) + "</small><br>" +
         '<span class="qr-mod-tag">' + escapeHtml(formatModuleLabels(c.Moduller)) + "</span>" +
         '<div id="' + holderId + '" class="qr-holder"></div>' +
         '<small style="color:var(--muted); display:block; margin-bottom:8px;">' + escapeHtml(c.Konum || "") + "</small>" +
-        '<button type="button" class="btn btn-sm btn-secondary no-print" onclick="openEditDeviceModal(' + idx + ')">✏️ Düzenle</button>';
+        '<button type="button" class="btn btn-sm btn-secondary no-print" onclick="openEditDeviceModalById(\'' + escapedId + '\', ' + rowParam + ')">✏️ Düzenle</button>';
       container.appendChild(box);
 
       const holderEl = document.getElementById(holderId);
@@ -1043,7 +1233,7 @@
     tbody.innerHTML = "";
 
     if (!olcumListesi.length) {
-      tbody.innerHTML = '<tr><td colspan="9" style="color:var(--muted);">Henüz ölçüm/kontrol kaydı bulunmuyor.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" style="color:var(--muted);">Henüz ölçüm/kontrol kaydı bulunmuyor.</td></tr>';
       return;
     }
 
@@ -1051,7 +1241,10 @@
       const durumText = normalizeStatusLabel(o.Durum);
       const isAlarm = durumText === "LİMİT DIŞI";
       const badgeClass = isAlarm ? "bg-alarm" : "bg-ok";
-      const tikText = (o.Tik_Onay !== undefined && o.Tik_Onay !== null && o.Tik_Onay !== "") ? o.Tik_Onay : "-";
+      const tikText = normalizeTickLabel(o.Tik_Onay);
+      const tikCell = tikText === "Kontrol Edildi"
+        ? '<span class="badge bg-ok">Kontrol Edildi</span>'
+        : escapeHtml(tikText);
       const sText = (o.Sicaklik !== undefined && o.Sicaklik !== null && o.Sicaklik !== "" && o.Sicaklik !== "-") ? (o.Sicaklik + " °C") : "-";
       const bText = (o.Basinc !== undefined && o.Basinc !== null && o.Basinc !== "" && o.Basinc !== "-") ? (o.Basinc + " Bar") : "-";
       tbody.innerHTML +=
@@ -1059,11 +1252,10 @@
         "<td>" + escapeHtml(o.Tarih_Saat) + "</td>" +
         "<td>" + escapeHtml(o.Vardiya || "-") + "</td>" +
         "<td><strong>" + escapeHtml(o.Cihaz_ID) + "</strong> - " + escapeHtml(o.Cihaz_Adi) + "</td>" +
-        "<td>" + escapeHtml(tikText) + "</td>" +
+        "<td>" + tikCell + "</td>" +
         "<td>" + escapeHtml(sText) + "</td>" +
         "<td>" + escapeHtml(bText) + "</td>" +
         '<td><span class="badge ' + badgeClass + '">' + escapeHtml(durumText) + "</span></td>" +
-        "<td>" + escapeHtml(o.Okuma_Yontemi || "Manuel") + "</td>" +
         "<td>" + escapeHtml(o.Not || "-") + "</td>" +
         "</tr>";
     });
