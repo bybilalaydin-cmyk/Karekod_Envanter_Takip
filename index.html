@@ -107,8 +107,8 @@
         <div>
           <label for="aktif-vardiya-sec" style="margin-bottom:4px;">Aktif Vardiya Seçimi</label>
           <select id="aktif-vardiya-sec" onchange="onShiftChange()" style="min-width:180px;">
-            <option value="1. Vardiya">1. Vardiya</option>
-            <option value="2. Vardiya">2. Vardiya</option>
+            <option value="Sabah">Sabah</option>
+            <option value="Akşam">Akşam</option>
           </select>
         </div>
         <div style="text-align:right;">
@@ -177,73 +177,83 @@
     </div>
 
     <div id="admin-content" class="hidden">
-      <div class="print-only-header">
-        <h2 style="margin:0 0 6px 0;">Saha Envanter & Vardiya Kontrol Raporu</h2>
-        <div id="print-meta-info" style="font-size:0.88rem; color:#334155;"></div>
-      </div>
-
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px;" class="no-print">
-        <div style="display:flex; gap:8px; flex-wrap:wrap; flex:1;">
-          <button type="button" class="btn btn-sm btn-success" onclick="openAddDeviceModal()">➕ Yeni Cihaz Ekle</button>
-          <button type="button" class="btn btn-sm" onclick="printShiftReport()">📄 Vardiya Raporu PDF Yazdır</button>
+      <div id="admin-main-view">
+        <div class="print-only-header">
+          <h2 style="margin:0 0 6px 0;">Saha Envanter & Vardiya Kontrol Raporu</h2>
+          <div id="print-meta-info" style="font-size:0.88rem; color:#334155;"></div>
         </div>
-        <button type="button" class="btn btn-sm btn-secondary" onclick="logoutAdmin()">Çıkış Yap</button>
-      </div>
 
-      <div class="card no-print">
-        <h3 style="margin-top:0; font-size:1rem;">🕒 Tamamlanan Vardiya Kontrol Kayıtları</h3>
-        <div style="overflow-x:auto;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px;" class="no-print">
+          <div style="display:flex; gap:8px; flex-wrap:wrap; flex:1;">
+            <button type="button" class="btn btn-sm btn-success" onclick="openAddDeviceModal()">➕ Yeni Cihaz Ekle</button>
+            <button type="button" class="btn btn-sm" onclick="switchAdminSubView('qr')">🏷️ Karekod Etiketleri</button>
+            <button type="button" class="btn btn-sm btn-secondary" onclick="printShiftReport()">📄 Vardiya Raporu PDF Yazdır</button>
+          </div>
+          <button type="button" class="btn btn-sm btn-secondary" onclick="logoutAdmin()">Çıkış Yap</button>
+        </div>
+
+        <div class="card no-print">
+          <h3 style="margin-top:0; font-size:1rem;">🕒 Tamamlanan Vardiya Kontrol Kayıtları</h3>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tarih/Saat</th>
+                  <th>Vardiya</th>
+                  <th>Onaylayan Personel</th>
+                  <th>Kontrol Edilen Cihaz</th>
+                  <th>Durum</th>
+                </tr>
+              </thead>
+              <tbody id="vardiya-onay-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card" style="overflow-x:auto;">
+          <h3 style="margin-top:0; font-size:1rem;">📋 Cihaz Veri ve Saat Kayıtları (Son 300)</h3>
           <table>
             <thead>
               <tr>
                 <th>Tarih/Saat</th>
                 <th>Vardiya</th>
-                <th>Onaylayan Personel</th>
-                <th>Kontrol Edilen Cihaz</th>
+                <th>Cihaz</th>
+                <th>Tik Onay</th>
+                <th>Sıcaklık</th>
+                <th>Basınç</th>
                 <th>Durum</th>
+                <th>Yöntem</th>
+                <th>Not</th>
               </tr>
             </thead>
-            <tbody id="vardiya-onay-body"></tbody>
+            <tbody id="olcum-tablo-body"></tbody>
           </table>
         </div>
-      </div>
 
-      <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-          <h3 style="margin:0; font-size:1rem;">🏷️ Kayıtlı Cihazlar ve Karekod Etiketleri</h3>
-          <button type="button" class="btn btn-sm no-print" onclick="window.print()">🖨️ Etiketleri Yazdır</button>
+        <div class="print-only-sign">
+          <div class="sign-box">
+            <strong>Vardiya Kontrol Personeli</strong><br />
+            Ad Soyad & İmza: ___________________________
+          </div>
+          <div class="sign-box">
+            <strong>Kontrol Eden Yönetici / Sorumlu</strong><br />
+            Ad Soyad & İmza: ___________________________
+          </div>
         </div>
-        <div id="qr-container" class="qr-grid"></div>
       </div>
 
-      <div class="card" style="overflow-x:auto;">
-        <h3 style="margin-top:0; font-size:1rem;">📋 Cihaz Veri ve Saat Kayıtları (Son 300)</h3>
-        <table>
-          <thead>
-            <tr>
-              <th>Tarih/Saat</th>
-              <th>Vardiya</th>
-              <th>Cihaz</th>
-              <th>Tik Onay</th>
-              <th>Sıcaklık</th>
-              <th>Basınç</th>
-              <th>Durum</th>
-              <th>Yöntem</th>
-              <th>Not</th>
-            </tr>
-          </thead>
-          <tbody id="olcum-tablo-body"></tbody>
-        </table>
-      </div>
-
-      <div class="print-only-sign">
-        <div class="sign-box">
-          <strong>Vardiya Kontrol Personeli</strong><br />
-          Ad Soyad & İmza: ___________________________
+      <div id="admin-qr-view" class="hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px;" class="no-print">
+          <button type="button" class="btn btn-sm btn-secondary" onclick="switchAdminSubView('main')">← Yönetici Paneli</button>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm btn-success" onclick="openAddDeviceModal()">➕ Yeni Cihaz Ekle</button>
+            <button type="button" class="btn btn-sm" onclick="window.print()">🖨️ Etiketleri Yazdır</button>
+          </div>
         </div>
-        <div class="sign-box">
-          <strong>Kontrol Eden Yönetici / Sorumlu</strong><br />
-          Ad Soyad & İmza: ___________________________
+
+        <div class="card">
+          <h3 style="margin-top:0; font-size:1rem;">🏷️ Kayıtlı Cihazlar ve Karekod Etiketleri</h3>
+          <div id="qr-container" class="qr-grid"></div>
         </div>
       </div>
     </div>
@@ -423,12 +433,27 @@
 
   function getActiveShift() {
     const el = document.getElementById("aktif-vardiya-sec");
-    return el ? el.value : "1. Vardiya";
+    return el ? el.value : "Sabah";
+  }
+
+  function normalizeStatusLabel(statusVal) {
+    const clean = String(statusVal || "").trim();
+    if (!clean || clean.toUpperCase() === "NORMAL") return "Kontrol Edildi";
+    return clean;
   }
 
   function onShiftChange() {
     checkedInCurrentShift.clear();
     renderShiftProgress();
+  }
+
+  function switchAdminSubView(viewName) {
+    const showQr = viewName === "qr";
+    document.getElementById("admin-main-view").classList.toggle("hidden", showQr);
+    document.getElementById("admin-qr-view").classList.toggle("hidden", !showQr);
+    if (showQr) {
+      renderQRCodes();
+    }
   }
 
   function normalizeModules(rawModules) {
@@ -622,7 +647,7 @@
       html5QrCode.stop().catch(function() {});
     }
     if (tab === "yonetici") {
-      renderQRCodes();
+      switchAdminSubView("main");
       renderOlcumTable();
       renderShiftApprovalsTable();
     }
@@ -636,7 +661,7 @@
       if (msgEl) msgEl.innerText = "";
       document.getElementById("admin-login").classList.add("hidden");
       document.getElementById("admin-content").classList.remove("hidden");
-      renderQRCodes();
+      switchAdminSubView("main");
       renderOlcumTable();
       renderShiftApprovalsTable();
     } else if (msgEl) {
@@ -646,6 +671,7 @@
 
   function logoutAdmin() {
     document.getElementById("admin-pass").value = "";
+    switchAdminSubView("main");
     document.getElementById("admin-content").classList.add("hidden");
     document.getElementById("admin-login").classList.remove("hidden");
   }
@@ -817,7 +843,7 @@
     const sOut = hasS && (sicaklik < seciliCihaz.Min_Sicaklik || sicaklik > seciliCihaz.Max_Sicaklik);
     const bOut = hasB && (basinc < seciliCihaz.Min_Basinc || basinc > seciliCihaz.Max_Basinc);
     const outOfLimit = Boolean(sOut || bOut);
-    const durum = outOfLimit ? "LİMİT DIŞI" : "NORMAL";
+    const durum = outOfLimit ? "LİMİT DIŞI" : "Kontrol Edildi";
     const vardiyaAdi = getActiveShift();
 
     const btn = document.getElementById("btn-kaydet");
@@ -1022,7 +1048,8 @@
     }
 
     olcumListesi.forEach(function(o) {
-      const isAlarm = o.Durum === "LİMİT DIŞI";
+      const durumText = normalizeStatusLabel(o.Durum);
+      const isAlarm = durumText === "LİMİT DIŞI";
       const badgeClass = isAlarm ? "bg-alarm" : "bg-ok";
       const tikText = (o.Tik_Onay !== undefined && o.Tik_Onay !== null && o.Tik_Onay !== "") ? o.Tik_Onay : "-";
       const sText = (o.Sicaklik !== undefined && o.Sicaklik !== null && o.Sicaklik !== "" && o.Sicaklik !== "-") ? (o.Sicaklik + " °C") : "-";
@@ -1035,7 +1062,7 @@
         "<td>" + escapeHtml(tikText) + "</td>" +
         "<td>" + escapeHtml(sText) + "</td>" +
         "<td>" + escapeHtml(bText) + "</td>" +
-        '<td><span class="badge ' + badgeClass + '">' + escapeHtml(o.Durum) + "</span></td>" +
+        '<td><span class="badge ' + badgeClass + '">' + escapeHtml(durumText) + "</span></td>" +
         "<td>" + escapeHtml(o.Okuma_Yontemi || "Manuel") + "</td>" +
         "<td>" + escapeHtml(o.Not || "-") + "</td>" +
         "</tr>";
