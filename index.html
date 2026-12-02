@@ -11,10 +11,10 @@
     * { box-sizing: border-box; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; -webkit-tap-highlight-color: transparent; }
     html, body { overflow-x: hidden; width: 100%; }
     body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
-    header { background: var(--primary); color: #fff; padding: calc(12px + env(safe-area-inset-top)) 14px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; position: sticky; top: 0; z-index: 50; }
-    header h1 { margin: 0; font-size: 1rem; line-height: 1.25; }
-    .nav-tabs { display: flex; background: #e2e8f0; padding: 6px; gap: 6px; position: sticky; top: 52px; z-index: 40; }
-    .nav-btn { flex: 1; min-height: 44px; padding: 10px 8px; border: 1px solid transparent; background: transparent; font-weight: 700; font-size: 0.9rem; cursor: pointer; border-radius: 8px; color: #475569; }
+    header { background: var(--primary); color: #fff; padding: calc(12px + env(safe-area-inset-top)) 14px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: nowrap; position: sticky; top: 0; z-index: 50; }
+    header h1 { margin: 0; font-size: 0.96rem; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .nav-tabs { display: flex; flex-wrap: nowrap; background: #e2e8f0; padding: 6px; gap: 6px; position: sticky; top: 52px; z-index: 40; }
+    .nav-btn { flex: 1; min-width: 0; min-height: 44px; padding: 10px 8px; border: 1px solid transparent; background: transparent; font-weight: 700; font-size: 0.88rem; cursor: pointer; border-radius: 8px; color: #475569; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .nav-btn.active { background: var(--card); color: var(--primary); box-shadow: 0 2px 5px rgba(0,0,0,.08); }
     .container { max-width: 980px; margin: 12px auto; padding: 0 12px; width: 100%; }
     .card { background: var(--card); padding: 14px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.05); margin-bottom: 14px; overflow: hidden; }
@@ -45,6 +45,8 @@
       .shift-banner { flex-direction: column; align-items: stretch !important; text-align: left !important; }
       .shift-banner > div { text-align: left !important; }
       .modal-panel { padding: 14px; border-radius: 12px; }
+      .nav-btn { font-size: 0.8rem; padding: 8px 6px; }
+      header h1 { font-size: 0.86rem; }
     }
     .input-with-btn { display: flex; gap: 8px; align-items: stretch; }
     .input-with-btn input { flex: 1; margin: 0; min-width: 0; }
@@ -91,7 +93,8 @@
     .modal-head h3 { margin: 0; font-size: 1rem; }
     video, img.cam-preview { width: 100%; max-height: 55vh; object-fit: contain; border-radius: 10px; background: #000; display: block; }
     .status-line { font-size: 0.85rem; font-weight: 600; color: var(--warn); margin-top: 8px; word-break: break-word; }
-    .diag-bar { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; padding: 8px 12px; border-radius: 8px; font-size: 0.82rem; margin-bottom: 12px; word-break: break-word; }
+    .diag-bar { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; padding: 8px 12px; border-radius: 8px; font-size: 0.82rem; margin-bottom: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sign-name-val { margin-top: 6px; font-weight: 700; color: var(--primary); font-size: 0.84rem; }
     .print-only-header, .print-only-sign { display: none; }
 
     @page { size: auto; margin: 8mm; }
@@ -115,8 +118,8 @@
 <body>
 <header>
   <h1>⚙️ Saha Envanter & Akıllı Sayaç Takip</h1>
-  <div style="display:flex; align-items:center; gap:8px;">
-    <span id="sync-status" style="font-size:0.78rem; opacity:0.9;">Hazır</span>
+  <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+    <span id="sync-status" style="font-size:0.78rem; opacity:0.9; white-space:nowrap;">Hazır</span>
     <button type="button" id="btn-yenile" class="btn btn-sm" style="background: rgba(255,255,255,0.25);" onclick="loadAllData()">🔄 Yenile</button>
   </div>
 </header>
@@ -233,7 +236,7 @@
             <h3 style="margin:0; font-size:1rem;">📋 Cihaz Veri ve Saat Kayıtları (Son 300)</h3>
             <div class="table-actions no-print">
               <button type="button" id="btn-listeyi-temizle" class="btn btn-sm btn-danger" onclick="clearCurrentShiftMeasurements()">🧹 Listeyi Temizle</button>
-              <button type="button" id="btn-kontrol-edildi-tablo" class="btn btn-sm btn-success" onclick="approveCurrentShiftFromTable()">✅ Onay</button>
+              <button type="button" id="btn-kontrol-edildi-tablo" class="btn btn-sm btn-success" onclick="openManagerApproveModal()">✅ Onay</button>
               <button type="button" class="btn btn-sm btn-secondary" onclick="printShiftReport()">📄 Vardiya Raporu PDF Yazdır</button>
             </div>
           </div>
@@ -286,11 +289,13 @@
         <div class="print-only-sign">
           <div class="sign-box">
             <strong>Vardiya Kontrol Personeli</strong><br />
-            Ad Soyad & İmza: ___________________________
+            <div id="print-saha-personeli" class="sign-name-val">-</div>
+            İmza: ___________________________
           </div>
           <div class="sign-box">
             <strong>Kontrol Eden Yönetici / Sorumlu</strong><br />
-            Ad Soyad & İmza: ___________________________
+            <div id="print-onaylayan-personel" class="sign-name-val">-</div>
+            İmza: ___________________________
           </div>
         </div>
       </div>
@@ -332,8 +337,8 @@
         </div>
 
         <div class="card">
-          <h3 style="margin-top:0; font-size:1rem;">🏷️ Kayıtlı Cihazlar ve Karekod Etiketleri (1'den Başlayan Sıra — Sürükle Bırak)</h3>
-          <p style="margin:4px 0 0; font-size:0.8rem; color:var(--muted);">Kartları tutup sürükleyerek sırayı değiştirebilirsiniz; sıra numarası otomatik güncellenir.</p>
+          <h3 style="margin-top:0; font-size:1rem;">🏷️ Kayıtlı Cihazlar ve Karekod Etiketleri (Sıra No = Cihaz Kodu — Sürükle Bırak)</h3>
+          <p style="margin:4px 0 0; font-size:0.8rem; color:var(--muted);">Kartları tutup sürükleyerek sırayı değiştirebilirsiniz; sıra numarası ve Cihaz Kodu otomatik güncellenir.</p>
           <div id="qr-container" class="qr-grid"></div>
         </div>
       </div>
@@ -356,6 +361,21 @@
   </div>
 </div>
 
+<div id="managerApproveModal" class="modal-backdrop hidden">
+  <div class="modal-panel" style="max-width:440px;">
+    <div class="modal-head">
+      <h3>✅ Yönetici Vardiya Onayı</h3>
+      <button type="button" class="btn btn-sm btn-secondary" onclick="closeManagerApproveModal()">✕ Kapat</button>
+    </div>
+    <p id="manager-approve-summary" style="font-size:0.88rem; color:var(--muted); margin-top:0;"></p>
+    <div class="form-group">
+      <label for="yonetici-onay-ad">Onaylayan Yönetici Adı Soyadı *</label>
+      <input type="text" id="yonetici-onay-ad" placeholder="Yönetici adını ve soyadını yazın" onkeydown="if(event.key==='Enter') confirmManagerApprove()" />
+    </div>
+    <button type="button" class="btn btn-success" id="btn-yonetici-onay-kaydet" onclick="confirmManagerApprove()">Onayı Kaydet</button>
+  </div>
+</div>
+
 <div id="deviceModal" class="modal-backdrop hidden">
   <div class="modal-panel">
     <div class="modal-head">
@@ -365,7 +385,7 @@
 
     <div class="grid-2">
       <div class="form-group">
-        <label>Cihaz Kodu (QR ID — Otomatik Sıradaki)</label>
+        <label>Cihaz Kodu (Sıra Numarası ile Aynı)</label>
         <div class="input-with-btn">
           <input type="text" id="y-id" readonly tabindex="-1" aria-readonly="true" oninput="renderModalQrPreview()" />
           <button type="button" id="btn-change-qr" class="btn btn-sm btn-warning hidden" onclick="changeDeviceQRCode()">🔄 QR Değiştir</button>
@@ -621,6 +641,40 @@
     return str.split(" ")[0] || "";
   }
 
+  function formatDeviceCodeByOrder(orderNumber) {
+    return "CHZ-" + String(orderNumber).padStart(3, "0");
+  }
+
+  function syncDeviceCodesWithOrder(list) {
+    return list.map(function(c, idx) {
+      const expectedCode = formatDeviceCodeByOrder(idx + 1);
+      return Object.assign({}, c, {
+        Cihaz_ID: expectedCode,
+        Sira_No: idx + 1
+      });
+    });
+  }
+
+  function getOrderedDevices() {
+    const savedIds = getSavedDeviceOrderIds();
+    let baseList = cihazListesi.slice();
+    if (savedIds.length) {
+      const indexMap = new Map();
+      savedIds.forEach(function(id, idx) {
+        indexMap.set(id, idx);
+      });
+      baseList = baseList.sort(function(a, b) {
+        const idA = String(a.Cihaz_ID || "").trim();
+        const idB = String(b.Cihaz_ID || "").trim();
+        const posA = indexMap.has(idA) ? indexMap.get(idA) : Number.MAX_SAFE_INTEGER;
+        const posB = indexMap.has(idB) ? indexMap.get(idB) : Number.MAX_SAFE_INTEGER;
+        if (posA !== posB) return posA - posB;
+        return 0;
+      });
+    }
+    return syncDeviceCodesWithOrder(baseList);
+  }
+
   function getFilteredMeasurements() {
     const dateInput = document.getElementById("filtre-tarih");
     const shiftSelect = document.getElementById("filtre-vardiya");
@@ -800,37 +854,9 @@
     } catch (e) {}
   }
 
-  function getOrderedDevices() {
-    const savedIds = getSavedDeviceOrderIds();
-    if (!savedIds.length) {
-      return cihazListesi.slice();
-    }
-    const indexMap = new Map();
-    savedIds.forEach(function(id, idx) {
-      indexMap.set(id, idx);
-    });
-    return cihazListesi.slice().sort(function(a, b) {
-      const idA = String(a.Cihaz_ID || "").trim();
-      const idB = String(b.Cihaz_ID || "").trim();
-      const posA = indexMap.has(idA) ? indexMap.get(idA) : Number.MAX_SAFE_INTEGER;
-      const posB = indexMap.has(idB) ? indexMap.get(idB) : Number.MAX_SAFE_INTEGER;
-      if (posA !== posB) return posA - posB;
-      return 0;
-    });
-  }
-
   function generateNextDeviceCode() {
     const nextNumber = cihazListesi.length + 1;
-    let candidateNum = nextNumber;
-    const existingSet = new Set(
-      cihazListesi.map(function(c) { return String(c.Cihaz_ID || "").trim().toUpperCase(); })
-    );
-    let candidate = "CHZ-" + String(candidateNum).padStart(3, "0");
-    while (existingSet.has(candidate.toUpperCase())) {
-      candidateNum++;
-      candidate = "CHZ-" + String(candidateNum).padStart(3, "0");
-    }
-    return candidate;
+    return formatDeviceCodeByOrder(nextNumber);
   }
 
   function normalizeModules(rawModules) {
@@ -878,8 +904,9 @@
 
   function openAddDeviceModal() {
     editingSatirNo = null;
-    const nextCode = generateNextDeviceCode();
-    document.getElementById("deviceModalTitle").innerText = "➕ Yeni Cihaz Ekle (Sıra #" + (cihazListesi.length + 1) + ")";
+    const nextOrderNum = cihazListesi.length + 1;
+    const nextCode = formatDeviceCodeByOrder(nextOrderNum);
+    document.getElementById("deviceModalTitle").innerText = "➕ Yeni Cihaz Ekle (Sıra #" + nextOrderNum + " — " + nextCode + ")";
     document.getElementById("btn-save-device-modal").innerText = "Cihazı Kaydet ve QR Oluştur";
     document.getElementById("btn-change-qr").classList.add("hidden");
     const idInput = document.getElementById("y-id");
@@ -904,7 +931,8 @@
   }
 
   function openEditDeviceModalById(cihazId, satirNo) {
-    const cihaz = cihazListesi.find(function(c) {
+    const ordered = getOrderedDevices();
+    const cihaz = ordered.find(function(c) {
       if (satirNo && Number(c.Satir_No) === Number(satirNo)) return true;
       return String(c.Cihaz_ID).trim() === String(cihazId).trim();
     });
@@ -1091,13 +1119,14 @@
         throw new Error(data.message || "Sunucu hatası");
       }
 
-      cihazListesi = Array.isArray(data.cihazlar)
+      const rawDevices = Array.isArray(data.cihazlar)
         ? data.cihazlar.map(function(c) {
             return Object.assign({}, c, {
               Moduller: normalizeModules(c.Moduller || c.moduller)
             });
           })
         : [];
+      cihazListesi = syncDeviceCodesWithOrder(rawDevices);
       olcumListesi = Array.isArray(data.olcumler) ? data.olcumler : [];
       vardiyaOnayListesi = Array.isArray(data.vardiyaOnaylari) ? data.vardiyaOnaylari : [];
 
@@ -1111,7 +1140,7 @@
       renderShiftApprovalsTable();
 
       setSyncStatus("Güncel");
-      setDiag("Veriler yüklendi (" + cihazListesi.length + " cihaz, " + olcumListesi.length + " kayıt).");
+      setDiag("Veriler yüklendi (" + cihazListesi.length + " cihaz).");
     } catch (err) {
       const errMsg = err && err.message ? err.message : String(err);
       setSyncStatus("Hata");
@@ -1223,14 +1252,15 @@
   }
 
   function selectDevice(cihazId) {
-    const idx = cihazListesi.findIndex(function(c) {
-      return String(c.Cihaz_ID).trim() === String(cihazId).trim();
+    const ordered = getOrderedDevices();
+    const idx = ordered.findIndex(function(c) {
+      return String(c.Cihaz_ID).trim().toLowerCase() === String(cihazId).trim().toLowerCase();
     });
     if (idx === -1) {
       alert("Okutulan QR kod sistemde kayıtlı değil: " + cihazId);
       return;
     }
-    const cihaz = cihazListesi[idx];
+    const cihaz = ordered[idx];
     seciliCihaz = Object.assign({}, cihaz, { _idx: idx });
     document.getElementById("olcum-form-card").classList.remove("hidden");
     document.getElementById("secili-cihaz-baslik").innerText = cihaz.Cihaz_ID + " - " + cihaz.Cihaz_Adi;
@@ -1401,24 +1431,49 @@
     }
   }
 
-  async function approveCurrentShiftFromTable() {
-    const filteredRows = getFilteredMeasurements();
+  function getSelectedShiftForApproval() {
     const shiftSelectVal = document.getElementById("filtre-vardiya") ? document.getElementById("filtre-vardiya").value : "Sabah";
-    const vardiyaAdi = (shiftSelectVal && shiftSelectVal !== "Tümü") ? shiftSelectVal : getActiveShift();
+    return (shiftSelectVal && shiftSelectVal !== "Tümü") ? shiftSelectVal : getActiveShift();
+  }
+
+  function openManagerApproveModal() {
+    const filteredRows = getFilteredMeasurements();
+    const vardiyaAdi = getSelectedShiftForApproval();
+    const dateVal = document.getElementById("filtre-tarih") ? document.getElementById("filtre-tarih").value : getTodayIsoDate();
+    document.getElementById("manager-approve-summary").innerText =
+      (dateVal || getTodayFormatted()) + " — " + vardiyaAdi + " vardiyası (" + filteredRows.length + " kayıt) için yönetici adı girin.";
+    document.getElementById("yonetici-onay-ad").value = "";
+    document.getElementById("managerApproveModal").classList.remove("hidden");
+    setTimeout(function() {
+      document.getElementById("yonetici-onay-ad").focus();
+    }, 50);
+  }
+
+  function closeManagerApproveModal() {
+    document.getElementById("managerApproveModal").classList.add("hidden");
+  }
+
+  async function confirmManagerApprove() {
+    const managerName = document.getElementById("yonetici-onay-ad").value.trim();
+    if (!managerName) {
+      alert("Lütfen onaylayan yöneticinin adını ve soyadını girin.");
+      return;
+    }
+
+    const filteredRows = getFilteredMeasurements();
+    const vardiyaAdi = getSelectedShiftForApproval();
     const deviceCount = filteredRows.length;
 
-    const btn = document.getElementById("btn-kontrol-edildi-tablo");
-    if (btn) {
-      btn.disabled = true;
-      btn.innerText = "Onaylanıyor...";
-    }
+    const btn = document.getElementById("btn-yonetici-onay-kaydet");
+    btn.disabled = true;
+    btn.innerText = "Onaylanıyor...";
 
     try {
       if (hasValidScriptUrl() || (window.google && window.google.script && window.google.script.run)) {
         const res = await callBackend("completeShift", {
           vardiya: vardiyaAdi,
-          personel: "Yönetici Onayı",
-          onaylayan_personel: "Yönetici Onayı",
+          personel: managerName,
+          onaylayan_personel: managerName,
           cihaz_sayisi: deviceCount,
           durum: "Onaylandı",
           onay: "Onaylandı"
@@ -1437,21 +1492,20 @@
             minute: "2-digit"
           }),
           Vardiya: vardiyaAdi,
-          Onaylayan_Personel: "Yönetici Onayı",
+          Onaylayan_Personel: managerName,
           Cihaz_Sayisi: deviceCount,
           Durum: "Onaylandı",
           Onay: "Onaylandı"
         });
         renderShiftApprovalsTable();
       }
-      alert("✅ " + vardiyaAdi + " vardiyası (" + deviceCount + " kayıt) 'Onaylandı' olarak kaydedildi.");
+      closeManagerApproveModal();
+      alert("✅ " + vardiyaAdi + " vardiyası '" + managerName + "' tarafından onaylandı.");
     } catch (err) {
       alert("Hata: " + (err && err.message ? err.message : err));
     } finally {
-      if (btn) {
-        btn.disabled = false;
-        btn.innerText = "✅ Onay";
-      }
+      btn.disabled = false;
+      btn.innerText = "Onayı Kaydet";
     }
   }
 
@@ -1524,24 +1578,13 @@
     const movedItem = ordered.splice(fromIdx, 1)[0];
     ordered.splice(toIdx, 0, movedItem);
 
-    const newOrderIds = ordered.map(function(item) { return String(item.Cihaz_ID || "").trim(); });
+    const updatedWithCodes = syncDeviceCodesWithOrder(ordered);
+    const newOrderIds = updatedWithCodes.map(function(item) { return String(item.Cihaz_ID || "").trim(); });
     saveDeviceOrderIds(newOrderIds);
-
-    const idToDevice = new Map();
-    cihazListesi.forEach(function(c) {
-      idToDevice.set(String(c.Cihaz_ID || "").trim(), c);
-    });
-    const reorderedAll = [];
-    newOrderIds.forEach(function(id) {
-      if (idToDevice.has(id)) {
-        reorderedAll.push(idToDevice.get(id));
-        idToDevice.delete(id);
-      }
-    });
-    idToDevice.forEach(function(val) { reorderedAll.push(val); });
-    cihazListesi = reorderedAll;
+    cihazListesi = updatedWithCodes;
 
     renderQRCodes();
+    renderShiftProgress();
   }
 
   function renderQRCodes() {
@@ -1558,6 +1601,7 @@
 
     orderedDevices.forEach(function(c, idx) {
       const displayNo = idx + 1;
+      const codeText = formatDeviceCodeByOrder(displayNo);
       const holderId = "qr-holder-" + idx;
       const box = document.createElement("div");
       box.className = "qr-box";
@@ -1603,14 +1647,14 @@
         });
       });
 
-      const escapedId = String(c.Cihaz_ID || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+      const escapedId = String(codeText).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
       const rowParam = c.Satir_No ? Number(c.Satir_No) : "null";
       box.innerHTML =
         '<div class="qr-top-bar">' +
           '<span class="qr-order-badge" title="Cihaz Sıra Numarası">#' + displayNo + "</span>" +
           '<span class="qr-drag-handle" title="Sürükle Bırak">⋮⋮ Sıra ' + displayNo + "</span>" +
         "</div>" +
-        "<strong>" + escapeHtml(c.Cihaz_ID) + "</strong><br>" +
+        "<strong>" + escapeHtml(codeText) + "</strong><br>" +
         "<small>" + escapeHtml(c.Cihaz_Adi) + "</small><br>" +
         '<span class="qr-mod-tag">' + escapeHtml(formatModuleLabels(c.Moduller)) + "</span>" +
         '<div id="' + holderId + '" class="qr-holder"></div>' +
@@ -1621,11 +1665,11 @@
       const holderEl = document.getElementById(holderId);
       if (typeof QRCode !== "undefined") {
         try {
-          new QRCode(holderEl, { text: String(c.Cihaz_ID), width: 112, height: 112 });
+          new QRCode(holderEl, { text: codeText, width: 112, height: 112 });
           return;
         } catch (e) {}
       }
-      holderEl.innerHTML = '<div style="border:2px dashed #94a3b8; padding:12px; border-radius:8px; font-weight:700; font-size:0.85rem;">QR: ' + escapeHtml(c.Cihaz_ID) + "</div>";
+      holderEl.innerHTML = '<div style="border:2px dashed #94a3b8; padding:12px; border-radius:8px; font-weight:700; font-size:0.85rem;">QR: ' + escapeHtml(codeText) + "</div>";
     });
   }
 
@@ -1639,6 +1683,7 @@
 
       if (!groups.has(groupKey)) {
         groups.set(groupKey, {
+          dayKey: dayKey,
           tarihSaat: String(v.Tarih_Saat || "-"),
           vardiya: shiftName,
           sahaPersoneli: "",
@@ -1682,6 +1727,7 @@
       const durumText = r.durum || (r.onay === "Onaylandı" ? "Onaylandı" : "TAMAMLANDI");
       const onayText = r.onay === "Onaylandı" ? "Onaylandı" : "-";
       return {
+        dayKey: r.dayKey,
         tarihSaat: r.tarihSaat,
         vardiya: r.vardiya,
         sahaPersoneli: r.sahaPersoneli || "-",
@@ -1763,13 +1809,40 @@
     const dateVal = document.getElementById("filtre-tarih") ? document.getElementById("filtre-tarih").value : "";
     const shiftVal = document.getElementById("filtre-vardiya") ? document.getElementById("filtre-vardiya").value : "Sabah";
     const filteredCount = getFilteredMeasurements().length;
+
+    const dateParts = dateVal ? dateVal.split("-") : [];
+    const targetDayKey = dateParts.length === 3 ? (dateParts[2] + "." + dateParts[1] + "." + dateParts[0]) : "";
+    const mergedShifts = buildMergedShiftRows();
+
+    let matchedShift = mergedShifts.find(function(m) {
+      const sameDay = !targetDayKey || m.dayKey === targetDayKey;
+      const sameShift = shiftVal === "Tümü" || m.vardiya === shiftVal;
+      return sameDay && sameShift;
+    });
+    if (!matchedShift && shiftVal !== "Tümü") {
+      matchedShift = mergedShifts.find(function(m) { return m.vardiya === shiftVal; });
+    }
+
+    const sahaPersonelAdi = matchedShift && matchedShift.sahaPersoneli && matchedShift.sahaPersoneli !== "-"
+      ? matchedShift.sahaPersoneli
+      : "-";
+    const onaylayanPersonelAdi = matchedShift && matchedShift.onaylayanPersonel && matchedShift.onaylayanPersonel !== "-"
+      ? matchedShift.onaylayanPersonel
+      : "-";
+
+    const sahaEl = document.getElementById("print-saha-personeli");
+    const onayEl = document.getElementById("print-onaylayan-personel");
+    if (sahaEl) sahaEl.innerText = sahaPersonelAdi;
+    if (onayEl) onayEl.innerText = onaylayanPersonelAdi;
+
     const metaEl = document.getElementById("print-meta-info");
     if (metaEl) {
       metaEl.innerText =
-        "Tarih Süzgeci: " + (dateVal || "Tümü") +
+        "Tarih Süzgeci: " + (targetDayKey || "Tümü") +
         " | Vardiya Süzgeci: " + shiftVal +
-        " | Kayıt Sayısı: " + filteredCount +
-        " | Rapor Tarihi: " + new Date().toLocaleString("tr-TR");
+        " | Saha Personeli: " + sahaPersonelAdi +
+        " | Onaylayan Personel: " + onaylayanPersonelAdi +
+        " | Kayıt Sayısı: " + filteredCount;
     }
     window.print();
   }
