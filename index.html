@@ -21,6 +21,12 @@
     .form-group { margin-bottom: 14px; }
     label { display: block; font-weight: 600; margin-bottom: 5px; font-size: 0.88rem; color: #334155; }
     input, select, textarea { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; background: #fff; }
+    .module-grid { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+    .module-chip { display: inline-flex; align-items: center; gap: 8px; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; background: #f8fafc; font-weight: 600; font-size: 0.88rem; cursor: pointer; margin: 0; }
+    .module-chip input[type="checkbox"] { width: auto; margin: 0; cursor: pointer; }
+    .check-box-card { border: 1px solid var(--border); background: #f8fafc; padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; }
+    .check-box-label { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 0.95rem; font-weight: 700; color: var(--text); cursor: pointer; }
+    .check-box-label input[type="checkbox"] { width: 20px; height: 20px; margin: 0; cursor: pointer; }
     .btn { background: var(--secondary); color: #fff; border: none; padding: 11px 16px; border-radius: 8px; font-size: 0.95rem; font-weight: 700; cursor: pointer; width: 100%; }
     .btn:hover { opacity: 0.92; }
     .btn-success { background: var(--success); }
@@ -95,15 +101,23 @@
         <label>Kontrolü Yapan Personel Adı Soyadı *</label>
         <input type="text" id="p-ad" placeholder="Örn: Ahmet Yılmaz" />
       </div>
-      <div class="grid-2">
-        <div class="form-group">
+
+      <div id="mod-tik-wrap" class="check-box-card hidden">
+        <label class="check-box-label">
+          <input type="checkbox" id="p-tik" />
+          <span>Cihaz kontrol edildi / onaylandı *</span>
+        </label>
+      </div>
+
+      <div id="mod-olcum-grid" class="grid-2 hidden">
+        <div id="mod-sicaklik-wrap" class="form-group hidden">
           <label>Sıcaklık Değeri (°C) *</label>
           <div class="input-with-btn">
             <input type="number" step="0.01" id="p-sicaklik" placeholder="Örn: 24.5" />
             <button type="button" class="btn btn-secondary" onclick="openGaugeModal('sicaklik', '°C')">📷 Oku</button>
           </div>
         </div>
-        <div class="form-group">
+        <div id="mod-basinc-wrap" class="form-group hidden">
           <label>Basınç Değeri (Bar) *</label>
           <div class="input-with-btn">
             <input type="number" step="0.001" id="p-basinc" placeholder="Örn: 4.2" />
@@ -111,6 +125,7 @@
           </div>
         </div>
       </div>
+
       <div class="form-group">
         <label>Açıklama / Arıza Notu (İsteğe Bağlı)</label>
         <textarea id="p-not" rows="2" placeholder="Varsa anormallik notu..."></textarea>
@@ -143,9 +158,28 @@
           <div class="form-group"><label>Cihaz Adı *</label><input type="text" id="y-ad" placeholder="Örn: Ana Kompresör 1" /></div>
         </div>
         <div class="form-group"><label>Bulunduğu Konum / Birim</label><input type="text" id="y-konum" placeholder="Örn: Kazan Dairesi" /></div>
+
+        <div class="form-group">
+          <label>Cihazda Kullanılacak Modüller *</label>
+          <div class="module-grid">
+            <label class="module-chip">
+              <input type="checkbox" id="mod-opt-tik" onchange="toggleLimitFieldsByModules()" />
+              <span>☑️ Sadece Tik Onay</span>
+            </label>
+            <label class="module-chip">
+              <input type="checkbox" id="mod-opt-sicaklik" checked onchange="toggleLimitFieldsByModules()" />
+              <span>🌡️ Sıcaklık Değeri (°C)</span>
+            </label>
+            <label class="module-chip">
+              <input type="checkbox" id="mod-opt-basinc" checked onchange="toggleLimitFieldsByModules()" />
+              <span>🎯 Basınç Değeri (Bar)</span>
+            </label>
+          </div>
+        </div>
+
         <div class="grid-2">
-          <div class="form-group"><label>Min - Max Sıcaklık (°C)</label><div style="display:flex; gap:6px;"><input type="number" step="0.1" id="y-min-s" placeholder="Min" /><input type="number" step="0.1" id="y-max-s" placeholder="Max" /></div></div>
-          <div class="form-group"><label>Min - Max Basınç (Bar)</label><div style="display:flex; gap:6px;"><input type="number" step="0.01" id="y-min-b" placeholder="Min" /><input type="number" step="0.01" id="y-max-b" placeholder="Max" /></div></div>
+          <div class="form-group" id="y-limit-sicaklik-group"><label>Min - Max Sıcaklık (°C)</label><div style="display:flex; gap:6px;"><input type="number" step="0.1" id="y-min-s" placeholder="Min" /><input type="number" step="0.1" id="y-max-s" placeholder="Max" /></div></div>
+          <div class="form-group" id="y-limit-basinc-group"><label>Min - Max Basınç (Bar)</label><div style="display:flex; gap:6px;"><input type="number" step="0.01" id="y-min-b" placeholder="Min" /><input type="number" step="0.01" id="y-max-b" placeholder="Max" /></div></div>
         </div>
         <button type="button" class="btn" id="btn-add-cihaz" onclick="addCihaz()">Cihazı Kaydet ve QR Oluştur</button>
       </div>
@@ -218,7 +252,6 @@
 </div>
 
 <script>
-  // KENDİ APPS SCRIPT WEB UYGULAMASI .../exec ADRESİNİZİ BURAYA YAZIN:
   const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyelvKDdZqlfT26F6X77Zwel0sSfOGG5G3m3zd8LrRmZgJZFfxy35xfnfHSOccsZyDV/exec";
   const ADMIN_SIFRE = "1234";
   const VISION_MODELS = [
@@ -231,6 +264,7 @@
   let cihazListesi = [];
   let olcumListesi = [];
   let seciliCihaz = null;
+  let seciliModuller = [];
   let html5QrCode = null;
   let activeTargetField = null;
   let activeTargetUnit = "";
@@ -260,6 +294,40 @@
     return typeof SCRIPT_URL === "string" && SCRIPT_URL.startsWith("https://script.google.com/macros/s/") && SCRIPT_URL.includes("/exec");
   }
 
+  function normalizeModules(rawModules) {
+    if (Array.isArray(rawModules) && rawModules.length > 0) {
+      return rawModules.map(function(m) { return String(m).trim().toLowerCase(); }).filter(Boolean);
+    }
+    if (typeof rawModules === "string" && rawModules.trim()) {
+      const trimmed = rawModules.trim();
+      if (trimmed.startsWith("[")) {
+        try {
+          const parsed = JSON.parse(trimmed);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            return parsed.map(function(m) { return String(m).trim().toLowerCase(); }).filter(Boolean);
+          }
+        } catch (e) {}
+      }
+      return trimmed.split(",").map(function(m) { return m.trim().toLowerCase(); }).filter(Boolean);
+    }
+    return ["sicaklik", "basinc"];
+  }
+
+  function getSelectedModulesForNewDevice() {
+    const mods = [];
+    if (document.getElementById("mod-opt-tik").checked) mods.push("tik");
+    if (document.getElementById("mod-opt-sicaklik").checked) mods.push("sicaklik");
+    if (document.getElementById("mod-opt-basinc").checked) mods.push("basinc");
+    return mods;
+  }
+
+  function toggleLimitFieldsByModules() {
+    const hasS = document.getElementById("mod-opt-sicaklik").checked;
+    const hasB = document.getElementById("mod-opt-basinc").checked;
+    document.getElementById("y-limit-sicaklik-group").classList.toggle("hidden", !hasS);
+    document.getElementById("y-limit-basinc-group").classList.toggle("hidden", !hasB);
+  }
+
   async function callBackend(actionName, payload) {
     if (window.google && window.google.script && window.google.script.run) {
       return new Promise(function(resolve, reject) {
@@ -272,7 +340,7 @@
     }
 
     if (!hasValidScriptUrl()) {
-      throw new Error("SCRIPT_URL tanımlı değil. Kod içindeki SCRIPT_URL alanına .../exec adresini yazın.");
+      throw new Error("SCRIPT_URL tanımlı değil.");
     }
 
     if (actionName === "getData") {
@@ -300,6 +368,7 @@
       if (savedKey) document.getElementById("geminiApiKey").value = savedKey;
     } catch (e) {}
 
+    toggleLimitFieldsByModules();
     initCalCanvasEvents();
     const hasQrReader = typeof Html5Qrcode !== "undefined";
     const hasQrMaker = typeof QRCode !== "undefined";
@@ -360,7 +429,11 @@
       if (data && data.status === "error") {
         throw new Error(data.message || "Sunucu hatası");
       }
-      cihazListesi = (data && data.cihazlar) ? data.cihazlar : [];
+      cihazListesi = ((data && data.cihazlar) ? data.cihazlar : []).map(function(c) {
+        return Object.assign({}, c, {
+          Moduller: normalizeModules(c.Moduller || c.moduller)
+        });
+      });
       olcumListesi = (data && data.olcumler) ? data.olcumler : [];
       renderCihazDropdown();
       renderQRCodes();
@@ -422,6 +495,28 @@
     });
   }
 
+  function renderDeviceModulesForm(cihaz) {
+    seciliModuller = normalizeModules(cihaz.Moduller);
+    const hasTik = seciliModuller.includes("tik");
+    const hasS = seciliModuller.includes("sicaklik");
+    const hasB = seciliModuller.includes("basinc");
+
+    document.getElementById("p-tik").checked = false;
+    document.getElementById("p-sicaklik").value = "";
+    document.getElementById("p-basinc").value = "";
+
+    document.getElementById("mod-tik-wrap").classList.toggle("hidden", !hasTik);
+    document.getElementById("mod-sicaklik-wrap").classList.toggle("hidden", !hasS);
+    document.getElementById("mod-basinc-wrap").classList.toggle("hidden", !hasB);
+    document.getElementById("mod-olcum-grid").classList.toggle("hidden", !hasS && !hasB);
+
+    const limitParts = ["Konum: " + (cihaz.Konum || "-")];
+    if (hasTik) limitParts.push("Modül: Tik Onay");
+    if (hasS) limitParts.push("Sıcaklık: " + cihaz.Min_Sicaklik + "°C ~ " + cihaz.Max_Sicaklik + "°C");
+    if (hasB) limitParts.push("Basınç: " + cihaz.Min_Basinc + " ~ " + cihaz.Max_Basinc + " Bar");
+    document.getElementById("secili-cihaz-limit").innerText = limitParts.join(" | ");
+  }
+
   function selectDevice(cihazId) {
     const cihaz = cihazListesi.find(function(c) {
       return String(c.Cihaz_ID).trim() === String(cihazId).trim();
@@ -434,31 +529,48 @@
     document.getElementById("manuel-cihaz-sec").value = cihaz.Cihaz_ID;
     document.getElementById("olcum-form-card").classList.remove("hidden");
     document.getElementById("secili-cihaz-baslik").innerText = cihaz.Cihaz_ID + " - " + cihaz.Cihaz_Adi;
-    document.getElementById("secili-cihaz-limit").innerText =
-      "Konum: " + (cihaz.Konum || "-") +
-      " | Sıcaklık: " + cihaz.Min_Sicaklik + "°C ~ " + cihaz.Max_Sicaklik + "°C" +
-      " | Basınç: " + cihaz.Min_Basinc + " ~ " + cihaz.Max_Basinc + " Bar";
+    renderDeviceModulesForm(cihaz);
   }
 
   async function submitOlcum() {
     if (!seciliCihaz) return;
     const personel = document.getElementById("p-ad").value.trim();
-    const sicaklik = parseFloat(document.getElementById("p-sicaklik").value);
-    const basinc = parseFloat(document.getElementById("p-basinc").value);
+    if (!personel) {
+      alert("Lütfen kontrolü yapan personel adını yazın.");
+      return;
+    }
+
+    const hasTik = seciliModuller.includes("tik");
+    const hasS = seciliModuller.includes("sicaklik");
+    const hasB = seciliModuller.includes("basinc");
+
+    const tikOnay = document.getElementById("p-tik").checked;
+    const sicaklikRaw = document.getElementById("p-sicaklik").value;
+    const basincRaw = document.getElementById("p-basinc").value;
+    const sicaklik = hasS ? parseFloat(sicaklikRaw) : null;
+    const basinc = hasB ? parseFloat(basincRaw) : null;
     const not = document.getElementById("p-not").value.trim();
-    if (!personel || isNaN(sicaklik) || isNaN(basinc)) {
-      alert("Lütfen personel adı, sıcaklık ve basınç alanlarını doldurun.");
+
+    if (hasTik && !tikOnay) {
+      alert("Lütfen cihaz kontrol onay kutusunu işaretleyin.");
+      return;
+    }
+    if (hasS && (sicaklikRaw === "" || isNaN(sicaklik))) {
+      alert("Lütfen sıcaklık değerini girin.");
+      return;
+    }
+    if (hasB && (basincRaw === "" || isNaN(basinc))) {
+      alert("Lütfen basınç değerini girin.");
       return;
     }
 
     try { localStorage.setItem("personel_adi", personel); } catch (e) {}
-    const outOfLimit = (
-      sicaklik < seciliCihaz.Min_Sicaklik ||
-      sicaklik > seciliCihaz.Max_Sicaklik ||
-      basinc < seciliCihaz.Min_Basinc ||
-      basinc > seciliCihaz.Max_Basinc
-    );
+
+    const sOut = hasS && (sicaklik < seciliCihaz.Min_Sicaklik || sicaklik > seciliCihaz.Max_Sicaklik);
+    const bOut = hasB && (basinc < seciliCihaz.Min_Basinc || basinc > seciliCihaz.Max_Basinc);
+    const outOfLimit = Boolean(sOut || bOut);
     const durum = outOfLimit ? "LİMİT DIŞI" : "NORMAL";
+
     const btn = document.getElementById("btn-kaydet");
     btn.disabled = true;
     btn.innerText = "Kaydediliyor...";
@@ -468,11 +580,13 @@
         personel: personel,
         cihaz_id: seciliCihaz.Cihaz_ID,
         cihaz_adi: seciliCihaz.Cihaz_Adi,
-        sicaklik: sicaklik,
-        basinc: basinc,
+        moduller: seciliModuller,
+        tik_onay: hasTik ? (tikOnay ? "ONAYLANDI" : "HAYIR") : "-",
+        sicaklik: hasS ? sicaklik : "-",
+        basinc: hasB ? basinc : "-",
         durum: durum,
         not: not,
-        okuma_yontemi: pendingReadMethod || "Manuel"
+        okuma_yontemi: pendingReadMethod || (hasTik && !hasS && !hasB ? "Tik Onay" : "Manuel")
       });
       if (res && res.status === "error") {
         throw new Error(res.message || "Kayıt başarısız");
@@ -480,6 +594,7 @@
       alert(outOfLimit
         ? "⚠️ DİKKAT: Değerler referans aralığı dışında! 'LİMİT DIŞI' olarak kaydedildi."
         : "✅ Ölçüm Drive'a kaydedildi.");
+      document.getElementById("p-tik").checked = false;
       document.getElementById("p-sicaklik").value = "";
       document.getElementById("p-basinc").value = "";
       document.getElementById("p-not").value = "";
@@ -497,8 +612,13 @@
   async function addCihaz() {
     const id = document.getElementById("y-id").value.trim();
     const ad = document.getElementById("y-ad").value.trim();
+    const moduller = getSelectedModulesForNewDevice();
     if (!id || !ad) {
       alert("Cihaz Kodu ve Cihaz Adı zorunludur.");
+      return;
+    }
+    if (!moduller.length) {
+      alert("Lütfen en az bir modül seçin.");
       return;
     }
     const btn = document.getElementById("btn-add-cihaz");
@@ -510,6 +630,7 @@
         cihaz_id: id,
         cihaz_adi: ad,
         konum: document.getElementById("y-konum").value.trim(),
+        moduller: moduller,
         min_sicaklik: parseFloat(document.getElementById("y-min-s").value) || 0,
         max_sicaklik: parseFloat(document.getElementById("y-max-s").value) || 100,
         min_basinc: parseFloat(document.getElementById("y-min-b").value) || 0,
@@ -570,13 +691,15 @@
     olcumListesi.forEach(function(o) {
       const isAlarm = o.Durum === "LİMİT DIŞI";
       const badgeClass = isAlarm ? "bg-alarm" : "bg-ok";
+      const sText = (o.Sicaklik !== undefined && o.Sicaklik !== null && o.Sicaklik !== "" && o.Sicaklik !== "-") ? (o.Sicaklik + " °C") : "-";
+      const bText = (o.Basinc !== undefined && o.Basinc !== null && o.Basinc !== "" && o.Basinc !== "-") ? (o.Basinc + " Bar") : "-";
       tbody.innerHTML +=
         "<tr>" +
         "<td>" + escapeHtml(o.Tarih_Saat) + "</td>" +
         "<td><strong>" + escapeHtml(o.Cihaz_ID) + "</strong> - " + escapeHtml(o.Cihaz_Adi) + "</td>" +
         "<td>" + escapeHtml(o.Personel) + "</td>" +
-        "<td>" + escapeHtml(o.Sicaklik) + " °C</td>" +
-        "<td>" + escapeHtml(o.Basinc) + " Bar</td>" +
+        "<td>" + escapeHtml(sText) + "</td>" +
+        "<td>" + escapeHtml(bText) + "</td>" +
         '<td><span class="badge ' + badgeClass + '">' + escapeHtml(o.Durum) + "</span></td>" +
         "<td>" + escapeHtml(o.Okuma_Yontemi || "Manuel") + "</td>" +
         "<td>" + escapeHtml(o.Not || "-") + "</td>" +
