@@ -534,6 +534,7 @@
   const ADMIN_SIFRE = "1234";
   const LOCATION_STORAGE_KEY = "saha_konum_listesi_v1";
   const DEVICE_ORDER_STORAGE_KEY = "saha_cihaz_sirasi_v1";
+  const DELETED_DEVICES_STORAGE_KEY = "saha_silinen_cihazlar_v1";
   const VISION_MODELS = [
     "gemini-3.5-flash-lite",
     "gemini-3.8-flash",
@@ -688,8 +689,63 @@
     return "CHZ-" + String(orderNumber).padStart(3, "0");
   }
 
-  function syncDeviceCodesWithOrder(list) {
+  function getDeviceKey(device) {
+    if (!device) return "";
+    if (device._uid) return String(device._uid);
+    if (device.Satir_No !== undefined && device.Satir_No !== null && device.Satir_No !== "") {
+      return "row_" + String(device.Satir_No).trim();
+    }
+    const rawId = String(device.Original_Cihaz_ID || device.Cihaz_ID || "").trim();
+    const rawName = String(device.Cihaz_Adi || "").trim();
+    return (rawId || "dev") + "__" + rawName;
+  }
+
+  function ensureDeviceKeys(list) {
     return list.map(function(c, idx) {
+      const key = getDeviceKey(c) || ("idx_" + idx + "_" + Date.now());
+      return Object.assign({}, c, {
+        _uid: key,
+        Original_Cihaz_ID: String(c.Original_Cihaz_ID || c.Cihaz_ID || "").trim()
+      });
+    });
+  }
+
+  function getDeletedDeviceKeys() {
+    try {
+      const raw = localStorage.getItem(DELETED_DEVICES_STORAGE_KEY);
+      if (!raw) return new Set();
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? new Set(parsed.map(function(x) { return String(x || "").trim(); }).filter(Boolean)) : new Set();
+    } catch (e) {
+      return new Set();
+    }
+  }
+
+  function markDeviceAsDeleted(device) {
+    const set = getDeletedDeviceKeys();
+    const key = getDeviceKey(device);
+    if (key) set.add(key);
+    if (device && device.Satir_No) set.add("row_" + String(device.Satir_No).trim());
+    if (device && device.Original_Cihaz_ID) set.add("id_" + String(device.Original_Cihaz_ID).trim());
+    if (device && device.Cihaz_ID) set.add("id_" + String(device.Cihaz_ID).trim());
+    try {
+      localStorage.setItem(DELETED_DEVICES_STORAGE_KEY, JSON.stringify(Array.from(set)));
+    } catch (e) {}
+  }
+
+  function isDeviceMarkedDeleted(device) {
+    const set = getDeletedDeviceKeys();
+    if (!set.size || !device) return false;
+    const key = getDeviceKey(device);
+    if (key && set.has(key)) return true;
+    if (device.Satir_No && set.has("row_" + String(device.Satir_No).trim())) return true;
+    if (device.Original_Cihaz_ID && set.has("id_" + String(device.Original_Cihaz_ID).trim())) return true;
+    if (device.Cihaz_ID && set.has("id_" + String(device.Cihaz_ID).trim())) return true;
+    return false;
+  }
+
+  function syncDeviceCodesWithOrder(list) {
+    return ensureDeviceKeys(list).map(function(c, idx) {
       const expectedCode = formatDeviceCodeByOrder(idx + 1);
       return Object.assign({}, c, {
         Cihaz_ID: expectedCode,
@@ -699,18 +755,20 @@
   }
 
   function getOrderedDevices() {
-    const savedIds = getSavedDeviceOrderIds();
-    let baseList = cihazListesi.slice();
-    if (savedIds.length) {
+    const savedKeys = getSavedDeviceOrderIds();
+    let baseList = ensureDeviceKeys(cihazListesi).filter(function(c) {
+      return !isDeviceMarkedDeleted(c);
+    });
+    if (savedKeys.length) {
       const indexMap = new Map();
-      savedIds.forEach(function(id, idx) {
-        indexMap.set(id, idx);
+      savedKeys.forEach(function(k, idx) {
+        indexMap.set(k, idx);
       });
       baseList = baseList.sort(function(a, b) {
-        const idA = String(a.Cihaz_ID || "").trim();
-        const idB = String(b.Cihaz_ID || "").trim();
-        const posA = indexMap.has(idA) ? indexMap.get(idA) : Number.MAX_SAFE_INTEGER;
-        const posB = indexMap.has(idB) ? indexMap.get(idB) : Number.MAX_SAFE_INTEGER;
+        const keyA = getDeviceKey(a);
+        const keyB = getDeviceKey(b);
+        const posA = indexMap.has(keyA) ? indexMap.get(keyA) : Number.MAX_SAFE_INTEGER;
+        const posB = indexMap.has(keyB) ? indexMap.get(keyB) : Number.MAX_SAFE_INTEGER;
         if (posA !== posB) return posA - posB;
         return 0;
       });
@@ -894,9 +952,9 @@
     }
   }
 
-  function saveDeviceOrderIds(orderIds) {
+  function saveDeviceOrderIds(orderKeys) {
     try {
-      localStorage.setItem(DEVICE_ORDER_STORAGE_KEY, JSON.stringify(orderIds));
+      localStorage.setItem(DEVICE_ORDER_STORAGE_KEY, JSON.stringify(orderKeys));
     } catch (e) {}
   }
 
@@ -951,7 +1009,8 @@
   function openAddDeviceModal() {
     editingSatirNo = null;
     editingTargetDevice = null;
-    const nextOrderNum = cihazListesi.length + 1;
+    const ordered = getOrderedDevices();
+    const nextOrderNum = ordered.length + 1;
     const nextCode = formatDeviceCodeByOrder(nextOrderNum);
     document.getElementById("deviceModalTitle").innerText = "➕ Yeni Cihaz Ekle (Sıra #" + nextOrderNum + " — " + nextCode + ")";
     document.getElementById("btn-save-device-modal").innerText = "Cihazı Kaydet ve QR Oluştur";
@@ -982,7 +1041,9 @@
     const ordered = getOrderedDevices();
     const cihaz = ordered.find(function(c, idx) {
       if (satirNo && Number(c.Satir_No) === Number(satirNo)) return true;
-      return String(c.Cihaz_ID).trim() === String(cihazId).trim() || formatDeviceCodeByOrder(idx + 1) === String(cihazId).trim();
+      return String(c.Cihaz_ID).trim() === String(cihazId).trim() ||
+        String(c.Original_Cihaz_ID || "").trim() === String(cihazId).trim() ||
+        formatDeviceCodeByOrder(idx + 1) === String(cihazId).trim();
     });
     if (!cihaz) return;
 
@@ -1047,9 +1108,13 @@
     try {
       const payload = {
         satir_no: editingSatirNo || (target && target.Satir_No) || null,
-        cihaz_id: (target && target.Cihaz_ID) || codeVal,
+        cihaz_id: (target && (target.Original_Cihaz_ID || target.Cihaz_ID)) || codeVal,
         cihaz_adi: nameVal
       };
+
+      if (target) {
+        markDeviceAsDeleted(target);
+      }
 
       if (hasValidScriptUrl() || (window.google && window.google.script && window.google.script.run)) {
         try {
@@ -1064,15 +1129,18 @@
         }
       }
 
-      const ordered = getOrderedDevices();
-      const filtered = ordered.filter(function(c) {
+      const targetKey = target ? getDeviceKey(target) : "";
+      const remaining = ensureDeviceKeys(cihazListesi).filter(function(c) {
+        if (isDeviceMarkedDeleted(c)) return false;
+        if (targetKey && getDeviceKey(c) === targetKey) return false;
         if (payload.satir_no && c.Satir_No && Number(c.Satir_No) === Number(payload.satir_no)) return false;
         if (target && c === target) return false;
-        return String(c.Cihaz_ID).trim() !== String(payload.cihaz_id).trim();
+        return String(c.Cihaz_ID).trim() !== String(codeVal).trim();
       });
 
-      cihazListesi = syncDeviceCodesWithOrder(filtered);
-      saveDeviceOrderIds(cihazListesi.map(function(c) { return String(c.Cihaz_ID || "").trim(); }));
+      const reorderedRemaining = syncDeviceCodesWithOrder(remaining);
+      saveDeviceOrderIds(reorderedRemaining.map(function(c) { return getDeviceKey(c); }));
+      cihazListesi = reorderedRemaining;
 
       closeDeviceModal();
       renderQRCodes();
@@ -1239,14 +1307,39 @@
         throw new Error(data.message || "Sunucu hatası");
       }
 
+      const currentOrderMap = new Map();
+      getOrderedDevices().forEach(function(item, idx) {
+        currentOrderMap.set(getDeviceKey(item), idx);
+      });
+      const savedKeys = getSavedDeviceOrderIds();
+      savedKeys.forEach(function(k, idx) {
+        if (!currentOrderMap.has(k)) currentOrderMap.set(k, idx);
+      });
+
       const rawDevices = Array.isArray(data.cihazlar)
-        ? data.cihazlar.map(function(c) {
-            return Object.assign({}, c, {
-              Moduller: normalizeModules(c.Moduller || c.moduller)
-            });
-          })
+        ? data.cihazlar
+            .map(function(c) {
+              return Object.assign({}, c, {
+                Original_Cihaz_ID: String(c.Original_Cihaz_ID || c.Cihaz_ID || "").trim(),
+                Moduller: normalizeModules(c.Moduller || c.moduller)
+              });
+            })
+            .filter(function(c) {
+              return !isDeviceMarkedDeleted(c);
+            })
         : [];
-      cihazListesi = syncDeviceCodesWithOrder(rawDevices);
+
+      const keyedDevices = ensureDeviceKeys(rawDevices);
+      keyedDevices.sort(function(a, b) {
+        const posA = currentOrderMap.has(getDeviceKey(a)) ? currentOrderMap.get(getDeviceKey(a)) : Number.MAX_SAFE_INTEGER;
+        const posB = currentOrderMap.has(getDeviceKey(b)) ? currentOrderMap.get(getDeviceKey(b)) : Number.MAX_SAFE_INTEGER;
+        if (posA !== posB) return posA - posB;
+        return 0;
+      });
+
+      cihazListesi = syncDeviceCodesWithOrder(keyedDevices);
+      saveDeviceOrderIds(cihazListesi.map(function(c) { return getDeviceKey(c); }));
+
       olcumListesi = Array.isArray(data.olcumler) ? data.olcumler : [];
       vardiyaOnayListesi = Array.isArray(data.vardiyaOnaylari) ? data.vardiyaOnaylari : [];
 
@@ -1667,17 +1760,47 @@
 
     try {
       const action = editingSatirNo ? "updateCihaz" : "addCihaz";
+      const targetKey = editingTargetDevice ? getDeviceKey(editingTargetDevice) : "";
       const res = await callBackend(action, payload);
       if (res && res.status === "error") {
         throw new Error(res.message || "Kayıt başarısız");
       }
 
       if (!editingSatirNo) {
-        const orderIds = getOrderedDevices().map(function(c) { return String(c.Cihaz_ID || "").trim(); });
-        if (!orderIds.includes(id)) {
-          orderIds.push(id);
-          saveDeviceOrderIds(orderIds);
-        }
+        const currentOrdered = getOrderedDevices();
+        const newItem = Object.assign({}, payload, {
+          Cihaz_ID: id,
+          Original_Cihaz_ID: id,
+          Cihaz_Adi: ad,
+          Konum: konum,
+          Moduller: moduller,
+          Min_Sicaklik: payload.min_sicaklik,
+          Max_Sicaklik: payload.max_sicaklik,
+          Min_Basinc: payload.min_basinc,
+          Max_Basinc: payload.max_basinc,
+          _uid: "new_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7)
+        });
+        const merged = syncDeviceCodesWithOrder(currentOrdered.concat([newItem]));
+        cihazListesi = merged;
+        saveDeviceOrderIds(merged.map(function(c) { return getDeviceKey(c); }));
+      } else {
+        const updated = ensureDeviceKeys(cihazListesi).map(function(c) {
+          if ((targetKey && getDeviceKey(c) === targetKey) || (c.Satir_No && Number(c.Satir_No) === Number(editingSatirNo))) {
+            return Object.assign({}, c, {
+              Cihaz_ID: id,
+              Cihaz_Adi: ad,
+              Konum: konum,
+              Moduller: moduller,
+              Min_Sicaklik: payload.min_sicaklik,
+              Max_Sicaklik: payload.max_sicaklik,
+              Min_Basinc: payload.min_basinc,
+              Max_Basinc: payload.max_basinc
+            });
+          }
+          return c;
+        });
+        saveDeviceOrderIds(getOrderedDevices().map(function(c) { return getDeviceKey(c); }));
+        cihazListesi = updated;
       }
 
       closeDeviceModal();
@@ -1700,8 +1823,8 @@
     ordered.splice(toIdx, 0, movedItem);
 
     const updatedWithCodes = syncDeviceCodesWithOrder(ordered);
-    const newOrderIds = updatedWithCodes.map(function(item) { return String(item.Cihaz_ID || "").trim(); });
-    saveDeviceOrderIds(newOrderIds);
+    const newOrderKeys = updatedWithCodes.map(function(item) { return getDeviceKey(item); });
+    saveDeviceOrderIds(newOrderKeys);
     cihazListesi = updatedWithCodes;
 
     renderQRCodes();
