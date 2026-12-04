@@ -182,6 +182,16 @@
       </div>
     </div>
 
+    <div class="card">
+      <h3 style="margin:0 0 8px 0; font-size:1rem;">🔑 Gemini API Anahtarı Ayarı (Tüm Sayfa ve Pencereler İçin Ortak)</h3>
+      <div class="input-with-btn">
+        <input type="password" id="geminiApiKeyInput" placeholder="AIza... ile başlayan API anahtarını buraya girin" autocomplete="off" oninput="onApiKeyInputChange()" />
+        <button type="button" class="btn btn-sm btn-success" onclick="saveGeminiApiKey()">Kaydet</button>
+        <button type="button" class="btn btn-sm btn-secondary" onclick="clearGeminiApiKey()">Temizle</button>
+      </div>
+      <div id="geminiApiKeyHint" style="font-size:0.78rem; color:var(--muted); margin-top:6px;"></div>
+    </div>
+
     <div id="olcum-form-card" class="card hidden">
       <h3 id="secili-cihaz-baslik" style="color: var(--primary); margin-top:0;">Cihaz Bilgisi</h3>
       <p id="secili-cihaz-limit" style="font-size: 0.85rem; color: var(--muted);"></p>
@@ -244,16 +254,6 @@
             <button type="button" class="btn btn-sm" onclick="switchAdminSubView('list')">📋 Liste</button>
           </div>
           <button type="button" class="btn btn-sm btn-secondary" onclick="logoutAdmin()">Çıkış Yap</button>
-        </div>
-
-        <div class="card no-print">
-          <h3 style="margin:0 0 8px 0; font-size:1rem;">🔑 Gemini API Anahtarı Ayarı (Tüm Sayfa ve Pencereler İçin Ortak)</h3>
-          <div class="input-with-btn">
-            <input type="password" id="geminiApiKeyInput" placeholder="AIza... ile başlayan API anahtarını buraya girin" autocomplete="off" oninput="onApiKeyInputChange()" />
-            <button type="button" class="btn btn-sm btn-success" onclick="saveGeminiApiKey()">Kaydet</button>
-            <button type="button" class="btn btn-sm btn-secondary" onclick="clearGeminiApiKey()">Temizle</button>
-          </div>
-          <div id="geminiApiKeyHint" style="font-size:0.78rem; color:var(--muted); margin-top:6px;"></div>
         </div>
 
         <div class="card">
@@ -926,9 +926,7 @@
     document.getElementById("admin-shifts-view").classList.toggle("hidden", viewName !== "shifts");
     document.getElementById("admin-qr-view").classList.toggle("hidden", viewName !== "qr");
     document.getElementById("admin-list-view").classList.toggle("hidden", viewName !== "list");
-    if (viewName === "main") {
-      refreshApiKeyUi();
-    } else if (viewName === "shifts") {
+    if (viewName === "shifts") {
       renderShiftApprovalsTable();
     } else if (viewName === "qr") {
       renderQRCodes();
@@ -1362,6 +1360,7 @@
   function switchTab(tab, btn) {
     if (tab === "personel") {
       refreshActiveDateField();
+      refreshApiKeyUi();
     }
     document.querySelectorAll(".nav-btn").forEach(function(b) {
       b.classList.remove("active");
@@ -1374,7 +1373,6 @@
     }
     if (tab === "yonetici") {
       switchAdminSubView("main");
-      refreshApiKeyUi();
       renderOlcumTable();
       renderShiftApprovalsTable();
     }
@@ -1389,7 +1387,6 @@
       document.getElementById("admin-login").classList.add("hidden");
       document.getElementById("admin-content").classList.remove("hidden");
       switchAdminSubView("main");
-      refreshApiKeyUi();
       renderOlcumTable();
       renderShiftApprovalsTable();
     } else if (msgEl) {
@@ -2301,8 +2298,8 @@
     document.getElementById("gaugeResultBox").classList.add("hidden");
     document.getElementById("aiPreviewImg").classList.add("hidden");
     document.getElementById("gaugeStatus").innerText = getStoredGeminiApiKey()
-      ? "Yönetici panelindeki kayıtlı API anahtarı aktif."
-      : "Varsayılan API anahtarı aktif (Yönetici Paneli'nden değiştirebilirsiniz).";
+      ? "Personel ekranındaki kayıtlı API anahtarı aktif."
+      : "Varsayılan API anahtarı aktif (Personel ekranından değiştirebilirsiniz).";
 
     if (targetField === "sicaklik") {
       document.getElementById("gaugeModalTitle").innerText = "🌡️ Sıcaklık Okuyucu";
@@ -2383,7 +2380,7 @@
   async function analyzeGaugeWithAI() {
     const apiKey = getActiveGeminiApiKey();
     if (!apiKey) {
-      document.getElementById("gaugeStatus").innerText = "Yönetici Paneli'nden geçerli bir Gemini API anahtarı girin.";
+      document.getElementById("gaugeStatus").innerText = "Personel ekranından geçerli bir Gemini API anahtarı girin.";
       return;
     }
     if (!capturedDataUrl) {
