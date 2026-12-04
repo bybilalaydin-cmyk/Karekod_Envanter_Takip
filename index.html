@@ -364,7 +364,7 @@
 
         <div class="card">
           <h3 class="qr-print-hide" style="margin-top:0; font-size:1rem;">🏷️ Kayıtlı Cihazlar ve Karekod Etiketleri (Sıra No = Cihaz Kodu — Sürükle Bırak)</h3>
-          <p class="qr-print-hide" style="margin:4px 0 0; font-size:0.8rem; color:var(--muted);">Kartları tutup sürükleyerek sırayı değiştirebilirsiniz; sıra numarası ve Cihaz Kodu otomatik güncellenir.</p>
+          <p class="qr-print-hide" style="margin:4px 0 0; font-size:0.8rem; color:var(--muted);">Kartları tutup sürükleyerek sırayı değiştirebilirsiniz; sıra numarası, Cihaz Kodu ve Google E-Tablo tüm cihazlar için anında güncellenir.</p>
           <div id="qr-container" class="qr-grid"></div>
         </div>
       </div>
@@ -380,7 +380,7 @@
 
         <div class="card">
           <h3 style="margin-top:0; font-size:1rem;">📋 Cihaz Listesi (Sıra No = Cihaz Kodu — Sürükle Bırak)</h3>
-          <p style="margin:4px 0 8px; font-size:0.8rem; color:var(--muted);">Satırları tutup sürükleyerek sırayı değiştirebilirsiniz; değişiklik Karekod Etiketleri sayfasına da anında yansır.</p>
+          <p style="margin:4px 0 8px; font-size:0.8rem; color:var(--muted);">Satırları tutup sürükleyerek veya Düzenle ekranından numara değiştirerek sıralamayı güncelleyebilirsiniz; tüm cihazlara otomatik senkronize edilir.</p>
           <div style="overflow-x:auto;">
             <table>
               <thead>
@@ -439,11 +439,12 @@
 
     <div class="grid-2">
       <div class="form-group">
-        <label>Cihaz Kodu (Sıra Numarası ile Aynı)</label>
+        <label>Cihaz Kodu / Sıra No (Örn: CHZ-005 veya 5)</label>
         <div class="input-with-btn">
-          <input type="text" id="y-id" readonly tabindex="-1" aria-readonly="true" oninput="renderModalQrPreview()" />
-          <button type="button" id="btn-change-qr" class="btn btn-sm btn-warning hidden" onclick="changeDeviceQRCode()">🔄 QR Değiştir</button>
+          <input type="text" id="y-id" placeholder="CHZ-001 veya 1" oninput="onModalDeviceCodeInput()" onblur="normalizeModalDeviceCodeOnBlur()" />
+          <button type="button" id="btn-change-qr" class="btn btn-sm btn-warning hidden" onclick="changeDeviceQRCode()">🔄 Seç</button>
         </div>
+        <div style="font-size:0.75rem; color:var(--muted); margin-top:4px;">Sayıyı değiştirdiğinizde cihaz o sıra numarasına taşınır ve diğer kodlar otomatik güncellenir.</div>
       </div>
       <div class="form-group">
         <label>Cihaz Adı *</label>
@@ -455,7 +456,7 @@
       <div id="modal-qr-preview-holder"></div>
       <div>
         <div style="font-weight:700; font-size:0.9rem;" id="modal-qr-preview-code">-</div>
-        <div style="font-size:0.78rem; color:var(--muted);">Kaydedildiğinde QR etiket güncellenir.</div>
+        <div style="font-size:0.78rem; color:var(--muted);">Kaydedildiğinde QR etiket ve sıra tüm cihazlarda güncellenir.</div>
       </div>
     </div>
 
@@ -549,8 +550,6 @@
   const GEMINI_API_KEY_STORAGE_KEY = "saha_gemini_api_key_v1";
   const ADMIN_SIFRE = "1234";
   const LOCATION_STORAGE_KEY = "saha_konum_listesi_v1";
-  const DEVICE_ORDER_STORAGE_KEY = "saha_cihaz_sirasi_v1";
-  const DELETED_DEVICES_STORAGE_KEY = "saha_silinen_cihazlar_v1";
   const VISION_MODELS = [
     "gemini-3.5-flash-lite",
     "gemini-3.8-flash",
@@ -574,6 +573,7 @@
   let pendingNumericValue = null;
   let pendingReadMethod = "";
   let draggedDeviceIndex = null;
+  let isSyncingOrder = false;
 
   window.addEventListener("error", function(ev) {
     setDiag("JS Hatası: " + (ev.message || "Bilinmeyen hata"));
@@ -780,16 +780,36 @@
   }
 
   function formatDeviceCodeByOrder(orderNumber) {
-    return "CHZ-" + String(orderNumber).padStart(3, "0");
+    const num = Math.max(1, parseInt(orderNumber, 10) || 1);
+    return "CHZ-" + String(num).padStart(3, "0");
+  }
+
+  function extractOrderNumberFromCode(codeStr) {
+    const str = String(codeStr || "").trim();
+    const m = str.match(/(\d+)/);
+    return m ? parseInt(m[1], 10) : null;
+  }
+
+  function normalizeDeviceCodeInput(rawValue) {
+    const clean = String(rawValue || "").trim().toUpperCase();
+    if (!clean) return "";
+    if (/^\d+$/.test(clean)) {
+      return formatDeviceCodeByOrder(parseInt(clean, 10));
+    }
+    const match = clean.match(/^CHZ[-\s]?(\d+)$/);
+    if (match) {
+      return formatDeviceCodeByOrder(parseInt(match[1], 10));
+    }
+    return clean;
   }
 
   function getDeviceKey(device) {
     if (!device) return "";
-    if (device._uid) return String(device._uid);
     if (device.Satir_No !== undefined && device.Satir_No !== null && device.Satir_No !== "") {
       return "row_" + String(device.Satir_No).trim();
     }
-    const rawId = String(device.Original_Cihaz_ID || device.Cihaz_ID || "").trim();
+    if (device._uid) return String(device._uid);
+    const rawId = String(device.Cihaz_ID || "").trim();
     const rawName = String(device.Cihaz_Adi || "").trim();
     return (rawId || "dev") + "__" + rawName;
   }
@@ -798,93 +818,44 @@
     return list.map(function(c, idx) {
       const key = getDeviceKey(c) || ("idx_" + idx + "_" + Date.now());
       return Object.assign({}, c, {
-        _uid: key,
-        Original_Cihaz_ID: String(c.Original_Cihaz_ID || c.Cihaz_ID || "").trim()
+        _uid: key
       });
     });
-  }
-
-  function getDeletedDeviceKeys() {
-    try {
-      const raw = localStorage.getItem(DELETED_DEVICES_STORAGE_KEY);
-      if (!raw) return new Set();
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? new Set(parsed.map(function(x) { return String(x || "").trim(); }).filter(Boolean)) : new Set();
-    } catch (e) {
-      return new Set();
-    }
-  }
-
-  function markDeviceAsDeleted(device) {
-    const set = getDeletedDeviceKeys();
-    const key = getDeviceKey(device);
-    if (key) set.add(key);
-    if (device && device.Satir_No) {
-      const rNo = String(device.Satir_No).trim();
-      const rName = String(device.Cihaz_Adi || "").trim();
-      set.add("row_" + rNo + "__" + rName);
-    }
-    try {
-      localStorage.setItem(DELETED_DEVICES_STORAGE_KEY, JSON.stringify(Array.from(set)));
-    } catch (e) {}
-  }
-
-  function unmarkDeviceCodeFromDeleted(cihazId, satirNo, cihazAdi) {
-    const set = getDeletedDeviceKeys();
-    if (!set.size) return;
-    if (cihazId) set.delete("id_" + String(cihazId).trim());
-    if (satirNo) {
-      set.delete("row_" + String(satirNo).trim());
-      if (cihazAdi) set.delete("row_" + String(satirNo).trim() + "__" + String(cihazAdi).trim());
-    }
-    try {
-      localStorage.setItem(DELETED_DEVICES_STORAGE_KEY, JSON.stringify(Array.from(set)));
-    } catch (e) {}
-  }
-
-  function isDeviceMarkedDeleted(device) {
-    const set = getDeletedDeviceKeys();
-    if (!set.size || !device) return false;
-    const key = getDeviceKey(device);
-    if (key && set.has(key)) return true;
-    if (device.Satir_No) {
-      const rNo = String(device.Satir_No).trim();
-      const rName = String(device.Cihaz_Adi || "").trim();
-      if (set.has("row_" + rNo + "__" + rName)) return true;
-    }
-    return false;
   }
 
   function syncDeviceCodesWithOrder(list) {
     return ensureDeviceKeys(list).map(function(c, idx) {
-      const expectedCode = formatDeviceCodeByOrder(idx + 1);
+      const orderNum = idx + 1;
+      const expectedCode = formatDeviceCodeByOrder(orderNum);
       return Object.assign({}, c, {
         Cihaz_ID: expectedCode,
-        Sira_No: idx + 1
+        Sira_No: orderNum
       });
     });
   }
 
-  function getOrderedDevices() {
-    const savedKeys = getSavedDeviceOrderIds();
-    let baseList = ensureDeviceKeys(cihazListesi).filter(function(c) {
-      return !isDeviceMarkedDeleted(c);
+  function sortServerDevices(rawList) {
+    const keyed = ensureDeviceKeys(rawList);
+    keyed.sort(function(a, b) {
+      const siraA = parseInt(a.Sira_No, 10);
+      const siraB = parseInt(b.Sira_No, 10);
+      const codeNumA = extractOrderNumberFromCode(a.Cihaz_ID);
+      const codeNumB = extractOrderNumberFromCode(b.Cihaz_ID);
+
+      const rankA = !isNaN(siraA) && siraA > 0 ? siraA : (codeNumA !== null ? codeNumA : Number.MAX_SAFE_INTEGER);
+      const rankB = !isNaN(siraB) && siraB > 0 ? siraB : (codeNumB !== null ? codeNumB : Number.MAX_SAFE_INTEGER);
+
+      if (rankA !== rankB) return rankA - rankB;
+
+      const rowA = parseInt(a.Satir_No, 10) || Number.MAX_SAFE_INTEGER;
+      const rowB = parseInt(b.Satir_No, 10) || Number.MAX_SAFE_INTEGER;
+      return rowA - rowB;
     });
-    if (savedKeys.length) {
-      const indexMap = new Map();
-      savedKeys.forEach(function(k, idx) {
-        indexMap.set(k, idx);
-      });
-      baseList = baseList.sort(function(a, b) {
-        const keyA = getDeviceKey(a);
-        const keyB = getDeviceKey(b);
-        const posA = indexMap.has(keyA) ? indexMap.get(keyA) : Number.MAX_SAFE_INTEGER;
-        const posB = indexMap.has(keyB) ? indexMap.get(keyB) : Number.MAX_SAFE_INTEGER;
-        if (posA !== posB) return posA - posB;
-        return 0;
-      });
-    }
-    return syncDeviceCodesWithOrder(baseList);
+    return syncDeviceCodesWithOrder(keyed);
+  }
+
+  function getOrderedDevices() {
+    return syncDeviceCodesWithOrder(cihazListesi);
   }
 
   function getFilteredMeasurements() {
@@ -1023,11 +994,27 @@
     input.focus();
     input.select();
     renderModalQrPreview();
-    setDiag("Yeni Cihaz Kodu (QR ID) yazabilirsiniz.");
+    setDiag("Yeni Cihaz Kodu veya sıra numarası yazabilirsiniz.");
+  }
+
+  function onModalDeviceCodeInput() {
+    renderModalQrPreview();
+  }
+
+  function normalizeModalDeviceCodeOnBlur() {
+    const input = document.getElementById("y-id");
+    if (!input) return;
+    const normalized = normalizeDeviceCodeInput(input.value);
+    if (normalized) {
+      input.value = normalized;
+      renderModalQrPreview();
+    }
   }
 
   function renderModalQrPreview() {
-    const code = document.getElementById("y-id").value.trim();
+    const rawCode = document.getElementById("y-id").value.trim();
+    const code = normalizeDeviceCodeInput(rawCode) || rawCode;
+    const orderNum = extractOrderNumberFromCode(code);
     const wrap = document.getElementById("modal-qr-preview-wrap");
     const holder = document.getElementById("modal-qr-preview-holder");
     const label = document.getElementById("modal-qr-preview-code");
@@ -1041,7 +1028,7 @@
     }
 
     wrap.classList.remove("hidden");
-    label.innerText = "QR Kod: " + code;
+    label.innerText = "QR Kod: " + code + (orderNum ? " (Hedef Sıra: #" + orderNum + ")" : "");
     holder.innerHTML = "";
     if (typeof QRCode !== "undefined") {
       try {
@@ -1050,28 +1037,6 @@
       } catch (e) {}
     }
     holder.innerHTML = '<span style="font-weight:700; font-size:0.8rem;">' + escapeHtml(code) + "</span>";
-  }
-
-  function getSavedDeviceOrderIds() {
-    try {
-      const raw = localStorage.getItem(DEVICE_ORDER_STORAGE_KEY);
-      if (!raw) return [];
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed.map(function(x) { return String(x || "").trim(); }).filter(Boolean) : [];
-    } catch (e) {
-      return [];
-    }
-  }
-
-  function saveDeviceOrderIds(orderKeys) {
-    try {
-      localStorage.setItem(DEVICE_ORDER_STORAGE_KEY, JSON.stringify(orderKeys));
-    } catch (e) {}
-  }
-
-  function generateNextDeviceCode() {
-    const nextNumber = cihazListesi.length + 1;
-    return formatDeviceCodeByOrder(nextNumber);
   }
 
   function normalizeModules(rawModules) {
@@ -1129,7 +1094,7 @@
     document.getElementById("btn-change-qr").classList.add("hidden");
     const idInput = document.getElementById("y-id");
     idInput.value = nextCode;
-    idInput.readOnly = true;
+    idInput.readOnly = false;
     idInput.disabled = false;
     document.getElementById("y-ad").value = "";
     document.getElementById("y-konum").value = "";
@@ -1153,7 +1118,6 @@
     const cihaz = ordered.find(function(c, idx) {
       if (satirNo && Number(c.Satir_No) === Number(satirNo)) return true;
       return String(c.Cihaz_ID).trim() === String(cihazId).trim() ||
-        String(c.Original_Cihaz_ID || "").trim() === String(cihazId).trim() ||
         formatDeviceCodeByOrder(idx + 1) === String(cihazId).trim();
     });
     if (!cihaz) return;
@@ -1168,7 +1132,7 @@
     document.getElementById("btn-change-qr").classList.remove("hidden");
     const idInput = document.getElementById("y-id");
     idInput.value = cihaz.Cihaz_ID;
-    idInput.readOnly = true;
+    idInput.readOnly = false;
     idInput.disabled = false;
     document.getElementById("y-ad").value = cihaz.Cihaz_Adi || "";
     document.getElementById("y-konum").value = cihaz.Konum || "";
@@ -1191,11 +1155,66 @@
     editingSatirNo = null;
     editingTargetDevice = null;
     const idInput = document.getElementById("y-id");
-    idInput.readOnly = true;
+    idInput.readOnly = false;
     idInput.disabled = false;
     document.getElementById("btn-delete-device-modal").classList.add("hidden");
     document.getElementById("konum-dropdown-list").classList.add("hidden");
     document.getElementById("deviceModal").classList.add("hidden");
+  }
+
+  async function syncDeviceOrderToServer(orderedList) {
+    const normalizedList = syncDeviceCodesWithOrder(orderedList);
+    cihazListesi = normalizedList;
+
+    const orderPayload = normalizedList.map(function(item, idx) {
+      return {
+        satir_no: item.Satir_No || null,
+        cihaz_id: formatDeviceCodeByOrder(idx + 1),
+        sira_no: idx + 1,
+        cihaz_adi: item.Cihaz_Adi || "",
+        konum: item.Konum || "",
+        moduller: normalizeModules(item.Moduller),
+        min_sicaklik: item.Min_Sicaklik !== undefined ? item.Min_Sicaklik : 0,
+        max_sicaklik: item.Max_Sicaklik !== undefined ? item.Max_Sicaklik : 100,
+        min_basinc: item.Min_Basinc !== undefined ? item.Min_Basinc : 0,
+        max_basinc: item.Max_Basinc !== undefined ? item.Max_Basinc : 50
+      };
+    });
+
+    if (!hasValidScriptUrl() && !(window.google && window.google.script && window.google.script.run)) {
+      return;
+    }
+
+    isSyncingOrder = true;
+    setSyncStatus("Sıra eşitleniyor...");
+    setDiag("Cihaz sırası ve kodları Google E-Tablo'ya kaydediliyor...");
+
+    try {
+      const res = await callBackend("reorderCihazlar", { cihazlar: orderPayload });
+      if (res && res.status === "error") {
+        throw new Error(res.message || "Sıra senkronizasyonu başarısız");
+      }
+      setSyncStatus("Güncel");
+      setDiag("Sıra ve kodlar tüm cihazlar için senkronize edildi (" + normalizedList.length + " cihaz).");
+    } catch (err) {
+      const msg = err && err.message ? err.message : String(err);
+      if (/Bilinmeyen işlem: reorderCihazlar/i.test(msg)) {
+        for (let i = 0; i < orderPayload.length; i++) {
+          const rowItem = orderPayload[i];
+          if (rowItem.satir_no) {
+            await callBackend("updateCihaz", rowItem);
+          }
+        }
+        setSyncStatus("Güncel");
+        setDiag("Cihaz kodları E-Tablo üzerinde güncellendi.");
+      } else {
+        setSyncStatus("Senkron Hatası");
+        setDiag("Senkronizasyon hatası: " + msg);
+        throw err;
+      }
+    } finally {
+      isSyncingOrder = false;
+    }
   }
 
   async function deleteDeviceFromModal() {
@@ -1219,46 +1238,29 @@
     try {
       const payload = {
         satir_no: editingSatirNo || (target && target.Satir_No) || null,
-        cihaz_id: (target && (target.Original_Cihaz_ID || target.Cihaz_ID)) || codeVal,
+        cihaz_id: (target && target.Cihaz_ID) || codeVal,
         cihaz_adi: nameVal
       };
 
-      if (target) {
-        markDeviceAsDeleted(target);
-      }
-
       if (hasValidScriptUrl() || (window.google && window.google.script && window.google.script.run)) {
-        try {
-          const res = await callBackend("deleteCihaz", payload);
-          if (res && res.status === "error") {
-            throw new Error(res.message || "Silme başarısız");
-          }
-        } catch (backendErr) {
-          if (!/Bilinmeyen işlem: deleteCihaz/i.test(backendErr && backendErr.message ? backendErr.message : "")) {
-            throw backendErr;
-          }
+        const res = await callBackend("deleteCihaz", payload);
+        if (res && res.status === "error") {
+          throw new Error(res.message || "Silme başarısız");
         }
       }
 
-      const targetKey = target ? getDeviceKey(target) : "";
-      const remaining = ensureDeviceKeys(cihazListesi).filter(function(c) {
-        if (isDeviceMarkedDeleted(c)) return false;
-        if (targetKey && getDeviceKey(c) === targetKey) return false;
+      const remaining = getOrderedDevices().filter(function(c) {
         if (payload.satir_no && c.Satir_No && Number(c.Satir_No) === Number(payload.satir_no)) return false;
-        if (target && c === target) return false;
         return String(c.Cihaz_ID).trim() !== String(codeVal).trim();
       });
 
       const reorderedRemaining = syncDeviceCodesWithOrder(remaining);
-      saveDeviceOrderIds(reorderedRemaining.map(function(c) { return getDeviceKey(c); }));
       cihazListesi = reorderedRemaining;
 
       closeDeviceModal();
-      renderQRCodes();
-      renderDeviceListView();
-      renderShiftProgress();
-      setDiag("Veriler yüklendi (" + cihazListesi.length + " cihaz).");
-      alert("🗑️ Kart ve cihaz bilgileri tamamen silindi.");
+      await syncDeviceOrderToServer(reorderedRemaining);
+      await loadAllData();
+      alert("🗑️ Kart silindi ve kalan cihazların sıra numaraları tüm cihazlarda güncellendi.");
     } catch (err) {
       alert("Hata: " + (err && err.message ? err.message : err));
     } finally {
@@ -1300,6 +1302,9 @@
         } else if (actionName === "updateCihaz") {
           if (typeof runner.updateCihazServer === "function") runner.updateCihazServer(payload);
           else runner.addCihazServer(Object.assign({}, payload, { isUpdate: true }));
+        } else if (actionName === "reorderCihazlar") {
+          if (typeof runner.reorderCihazlarServer === "function") runner.reorderCihazlarServer(payload);
+          else reject(new Error("Bilinmeyen işlem: reorderCihazlar"));
         } else if (actionName === "deleteCihaz") {
           if (typeof runner.deleteCihazServer === "function") runner.deleteCihazServer(payload);
           else reject(new Error("Bilinmeyen işlem: deleteCihaz"));
@@ -1322,9 +1327,10 @@
     try {
       if (actionName === "getData") {
         const sep = SCRIPT_URL.includes("?") ? "&" : "?";
-        const resp = await fetch(SCRIPT_URL + sep + "action=getData", {
+        const resp = await fetch(SCRIPT_URL + sep + "action=getData&_ts=" + Date.now(), {
           method: "GET",
-          redirect: "follow"
+          redirect: "follow",
+          cache: "no-store"
         });
         if (!resp.ok) throw new Error("HTTP " + resp.status);
         return parseServerResponse(await resp.text());
@@ -1387,8 +1393,7 @@
       document.getElementById("admin-login").classList.add("hidden");
       document.getElementById("admin-content").classList.remove("hidden");
       switchAdminSubView("main");
-      renderOlcumTable();
-      renderShiftApprovalsTable();
+      loadAllData();
     } else if (msgEl) {
       msgEl.innerText = "Hatalı şifre! Varsayılan şifre: 1234";
     }
@@ -1402,6 +1407,7 @@
   }
 
   async function loadAllData() {
+    if (isSyncingOrder) return;
     refreshActiveDateField();
     const btn = document.getElementById("btn-yenile");
     if (btn) {
@@ -1420,41 +1426,15 @@
         throw new Error(data.message || "Sunucu hatası");
       }
 
-      const currentOrderMap = new Map();
-      getOrderedDevices().forEach(function(item, idx) {
-        currentOrderMap.set(getDeviceKey(item), idx);
-      });
-      const savedKeys = getSavedDeviceOrderIds();
-      savedKeys.forEach(function(k, idx) {
-        if (!currentOrderMap.has(k)) currentOrderMap.set(k, idx);
-      });
-
-      const serverTotalCount = Array.isArray(data.cihazlar) ? data.cihazlar.length : 0;
-
       const rawDevices = Array.isArray(data.cihazlar)
-        ? data.cihazlar
-            .map(function(c) {
-              return Object.assign({}, c, {
-                Original_Cihaz_ID: String(c.Original_Cihaz_ID || c.Cihaz_ID || "").trim(),
-                Moduller: normalizeModules(c.Moduller || c.moduller)
-              });
-            })
-            .filter(function(c) {
-              return !isDeviceMarkedDeleted(c);
-            })
+        ? data.cihazlar.map(function(c) {
+            return Object.assign({}, c, {
+              Moduller: normalizeModules(c.Moduller || c.moduller)
+            });
+          })
         : [];
 
-      const keyedDevices = ensureDeviceKeys(rawDevices);
-      keyedDevices.sort(function(a, b) {
-        const posA = currentOrderMap.has(getDeviceKey(a)) ? currentOrderMap.get(getDeviceKey(a)) : Number.MAX_SAFE_INTEGER;
-        const posB = currentOrderMap.has(getDeviceKey(b)) ? currentOrderMap.get(getDeviceKey(b)) : Number.MAX_SAFE_INTEGER;
-        if (posA !== posB) return posA - posB;
-        return 0;
-      });
-
-      cihazListesi = syncDeviceCodesWithOrder(keyedDevices);
-      saveDeviceOrderIds(cihazListesi.map(function(c) { return getDeviceKey(c); }));
-
+      cihazListesi = sortServerDevices(rawDevices);
       olcumListesi = Array.isArray(data.olcumler) ? data.olcumler : [];
       vardiyaOnayListesi = Array.isArray(data.vardiyaOnaylari) ? data.vardiyaOnaylari : [];
 
@@ -1469,7 +1449,7 @@
       renderShiftApprovalsTable();
 
       setSyncStatus("Güncel");
-      setDiag("Veriler yüklendi (" + cihazListesi.length + " cihaz | Sunucu: " + serverTotalCount + ").");
+      setDiag("Veriler senkronize edildi (" + cihazListesi.length + " cihaz).");
     } catch (err) {
       const errMsg = err && err.message ? err.message : String(err);
       setSyncStatus("Hata");
@@ -1483,9 +1463,10 @@
   }
 
   function renderShiftProgress() {
-    const total = cihazListesi.length;
+    const ordered = getOrderedDevices();
+    const total = ordered.length;
     let doneCount = 0;
-    cihazListesi.forEach(function(c, idx) {
+    ordered.forEach(function(c, idx) {
       const key = String(c.Satir_No || (c.Cihaz_ID + "_" + idx));
       if (checkedInCurrentShift.has(key)) doneCount++;
     });
@@ -1581,9 +1562,11 @@
   }
 
   function selectDevice(cihazId) {
+    const normalizedScan = normalizeDeviceCodeInput(cihazId);
     const ordered = getOrderedDevices();
     const idx = ordered.findIndex(function(c) {
-      return String(c.Cihaz_ID).trim().toLowerCase() === String(cihazId).trim().toLowerCase();
+      const code = String(c.Cihaz_ID).trim().toUpperCase();
+      return code === String(cihazId).trim().toUpperCase() || (normalizedScan && code === normalizedScan);
     });
     if (idx === -1) {
       alert("Okutulan QR kod sistemde kayıtlı değil: " + cihazId);
@@ -1839,12 +1822,14 @@
   }
 
   async function saveDeviceFromModal() {
-    const id = document.getElementById("y-id").value.trim();
+    const rawId = document.getElementById("y-id").value.trim();
+    const normalizedId = normalizeDeviceCodeInput(rawId);
+    const targetOrderNum = extractOrderNumberFromCode(normalizedId);
     const ad = document.getElementById("y-ad").value.trim();
     const konum = document.getElementById("y-konum").value.trim();
     const moduller = getSelectedModulesForDeviceForm();
 
-    if (!id || !ad) {
+    if (!normalizedId || !ad) {
       alert("Cihaz Kodu ve Cihaz Adı zorunludur.");
       return;
     }
@@ -1857,9 +1842,9 @@
       addLocationToStorage(konum);
     }
 
-    const payload = {
+    const baseFields = {
       satir_no: editingSatirNo,
-      cihaz_id: id,
+      cihaz_id: normalizedId,
       cihaz_adi: ad,
       konum: konum,
       moduller: moduller,
@@ -1875,53 +1860,47 @@
 
     try {
       const action = editingSatirNo ? "updateCihaz" : "addCihaz";
-      const targetKey = editingTargetDevice ? getDeviceKey(editingTargetDevice) : "";
-      unmarkDeviceCodeFromDeleted(id, editingSatirNo, ad);
-      const res = await callBackend(action, payload);
+      const res = await callBackend(action, baseFields);
       if (res && res.status === "error") {
         throw new Error(res.message || "Kayıt başarısız");
       }
 
-      if (!editingSatirNo) {
-        const currentOrdered = getOrderedDevices();
-        const newItem = Object.assign({}, payload, {
-          Cihaz_ID: id,
-          Original_Cihaz_ID: id,
-          Cihaz_Adi: ad,
-          Konum: konum,
-          Moduller: moduller,
-          Min_Sicaklik: payload.min_sicaklik,
-          Max_Sicaklik: payload.max_sicaklik,
-          Min_Basinc: payload.min_basinc,
-          Max_Basinc: payload.max_basinc,
-          _uid: "new_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7)
+      const freshData = await callBackend("getData");
+      const serverRaw = Array.isArray(freshData && freshData.cihazlar)
+        ? freshData.cihazlar.map(function(c) {
+            return Object.assign({}, c, { Moduller: normalizeModules(c.Moduller || c.moduller) });
+          })
+        : [];
+      let currentList = sortServerDevices(serverRaw);
+
+      let movingIdx = -1;
+      if (editingSatirNo) {
+        movingIdx = currentList.findIndex(function(c) {
+          return Number(c.Satir_No) === Number(editingSatirNo);
         });
-        const merged = syncDeviceCodesWithOrder(currentOrdered.concat([newItem]));
-        cihazListesi = merged;
-        saveDeviceOrderIds(merged.map(function(c) { return getDeviceKey(c); }));
-      } else {
-        const updated = ensureDeviceKeys(cihazListesi).map(function(c) {
-          if ((targetKey && getDeviceKey(c) === targetKey) || (c.Satir_No && Number(c.Satir_No) === Number(editingSatirNo))) {
-            return Object.assign({}, c, {
-              Cihaz_ID: id,
-              Cihaz_Adi: ad,
-              Konum: konum,
-              Moduller: moduller,
-              Min_Sicaklik: payload.min_sicaklik,
-              Max_Sicaklik: payload.max_sicaklik,
-              Min_Basinc: payload.min_basinc,
-              Max_Basinc: payload.max_basinc
-            });
-          }
-          return c;
-        });
-        saveDeviceOrderIds(getOrderedDevices().map(function(c) { return getDeviceKey(c); }));
-        cihazListesi = updated;
       }
+      if (movingIdx === -1) {
+        movingIdx = currentList.findIndex(function(c) {
+          return String(c.Cihaz_Adi || "").trim() === ad && String(c.Konum || "").trim() === konum;
+        });
+      }
+
+      if (movingIdx !== -1 && targetOrderNum && targetOrderNum >= 1) {
+        const clampedTargetIdx = Math.min(currentList.length - 1, Math.max(0, targetOrderNum - 1));
+        if (clampedTargetIdx !== movingIdx) {
+          const movedObj = currentList.splice(movingIdx, 1)[0];
+          currentList.splice(clampedTargetIdx, 0, movedObj);
+        }
+      }
+
+      const finalOrdered = syncDeviceCodesWithOrder(currentList);
+      await syncDeviceOrderToServer(finalOrdered);
 
       closeDeviceModal();
       await loadAllData();
-      alert(editingSatirNo ? "✅ Cihaz ve QR kod güncellendi, mevcut veriler korundu." : "✅ Yeni cihaz eklendi, mevcut veriler korundu.");
+      alert(editingSatirNo
+        ? "✅ Cihaz güncellendi, sıra ve kodlar tüm cihazlara senkronize edildi."
+        : "✅ Yeni cihaz eklendi ve tüm cihazlara senkronize edildi.");
     } catch (err) {
       alert("Hata: " + (err && err.message ? err.message : err));
     } finally {
@@ -1930,7 +1909,7 @@
     }
   }
 
-  function applyDraggedOrder(fromIdx, toIdx) {
+  async function applyDraggedOrder(fromIdx, toIdx) {
     if (fromIdx === null || toIdx === null || fromIdx === toIdx) return;
     const ordered = getOrderedDevices();
     if (fromIdx < 0 || fromIdx >= ordered.length || toIdx < 0 || toIdx >= ordered.length) return;
@@ -1939,13 +1918,18 @@
     ordered.splice(toIdx, 0, movedItem);
 
     const updatedWithCodes = syncDeviceCodesWithOrder(ordered);
-    const newOrderKeys = updatedWithCodes.map(function(item) { return getDeviceKey(item); });
-    saveDeviceOrderIds(newOrderKeys);
     cihazListesi = updatedWithCodes;
 
     renderQRCodes();
     renderDeviceListView();
     renderShiftProgress();
+
+    try {
+      await syncDeviceOrderToServer(updatedWithCodes);
+      await loadAllData();
+    } catch (err) {
+      alert("Sıra senkronizasyon hatası: " + (err && err.message ? err.message : err));
+    }
   }
 
   function renderDeviceListView() {
