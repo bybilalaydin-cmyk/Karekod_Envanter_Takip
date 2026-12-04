@@ -104,6 +104,7 @@
     .status-line { font-size: 0.85rem; font-weight: 600; color: var(--warn); margin-top: 8px; word-break: break-word; }
     .diag-bar { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; padding: 8px 12px; border-radius: 8px; font-size: 0.82rem; margin-bottom: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .sign-name-val { margin-top: 6px; font-weight: 700; color: var(--primary); font-size: 0.84rem; }
+    .api-key-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
     .print-only-header, .print-only-sign { display: none; }
 
     @page { size: auto; margin: 8mm; }
@@ -506,6 +507,17 @@
       <h3 id="gaugeModalTitle">📷 Sayaçtan Değer Oku</h3>
       <button type="button" class="btn btn-sm btn-secondary" onclick="closeGaugeModal()">✕ Kapat</button>
     </div>
+
+    <div class="api-key-box">
+      <label for="geminiApiKeyInput" style="margin-bottom:4px;">🔑 Gemini API Anahtarı</label>
+      <div class="input-with-btn">
+        <input type="password" id="geminiApiKeyInput" placeholder="AIza... ile başlayan API anahtarını girin" autocomplete="off" />
+        <button type="button" class="btn btn-sm btn-secondary" onclick="saveGeminiApiKey()">Kaydet</button>
+        <button type="button" class="btn btn-sm btn-secondary" onclick="clearGeminiApiKey()">Temizle</button>
+      </div>
+      <div id="geminiApiKeyHint" style="font-size:0.75rem; color:var(--muted); margin-top:4px;"></div>
+    </div>
+
     <div style="margin-bottom:10px;">
       <button type="button" class="btn btn-sm" style="width:100%;" onclick="startGaugeCamera()">📷 Kamerayı Aç</button>
     </div>
@@ -536,6 +548,7 @@
 <script>
   const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyelvKDdZqlfT26F6X77Zwel0sSfOGG5G3m3zd8LrRmZgJZFfxy35xfnfHSOccsZyDV/exec";
   const EMBEDDED_GEMINI_API_KEY = "AQ.Ab8RN6JCq0k4fnQb7jpJA4sjRbp3_2Pgj4sx5Mgcu1mKsVgcqA";
+  const GEMINI_API_KEY_STORAGE_KEY = "saha_gemini_api_key_v1";
   const ADMIN_SIFRE = "1234";
   const LOCATION_STORAGE_KEY = "saha_konum_listesi_v1";
   const DEVICE_ORDER_STORAGE_KEY = "saha_cihaz_sirasi_v1";
@@ -579,6 +592,57 @@
       dropdown.classList.add("hidden");
     }
   });
+
+  function getStoredGeminiApiKey() {
+    try {
+      return String(localStorage.getItem(GEMINI_API_KEY_STORAGE_KEY) || "").trim();
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function refreshApiKeyUi() {
+    const input = document.getElementById("geminiApiKeyInput");
+    const hint = document.getElementById("geminiApiKeyHint");
+    const stored = getStoredGeminiApiKey();
+    if (input) input.value = stored;
+    if (hint) {
+      hint.innerText = stored
+        ? "Kayıtlı özel API anahtarı kullanılıyor."
+        : "Özel anahtar girilmedi; gömülü anahtar kullanılacak.";
+    }
+  }
+
+  function saveGeminiApiKey() {
+    const input = document.getElementById("geminiApiKeyInput");
+    const val = (input ? input.value : "").trim();
+    if (!val) {
+      alert("Lütfen geçerli bir Gemini API anahtarı girin.");
+      return;
+    }
+    try {
+      localStorage.setItem(GEMINI_API_KEY_STORAGE_KEY, val);
+    } catch (e) {}
+    refreshApiKeyUi();
+    document.getElementById("gaugeStatus").innerText = "API anahtarı kaydedildi.";
+  }
+
+  function clearGeminiApiKey() {
+    try {
+      localStorage.removeItem(GEMINI_API_KEY_STORAGE_KEY);
+    } catch (e) {}
+    refreshApiKeyUi();
+    document.getElementById("gaugeStatus").innerText = "Kaydedilen API anahtarı temizlendi.";
+  }
+
+  function getActiveGeminiApiKey() {
+    const input = document.getElementById("geminiApiKeyInput");
+    const typed = (input ? input.value : "").trim();
+    if (typed) return typed;
+    const stored = getStoredGeminiApiKey();
+    if (stored) return stored;
+    return String(EMBEDDED_GEMINI_API_KEY || "").trim();
+  }
 
   function printQrLabels() {
     document.body.classList.add("printing-qr-labels");
@@ -1272,6 +1336,7 @@
     refreshActiveDateField();
     applyDefaultTableFilters();
     toggleLimitFieldsByModules();
+    refreshApiKeyUi();
     const hasQrReader = typeof Html5Qrcode !== "undefined";
     const hasQrMaker = typeof QRCode !== "undefined";
     setDiag("QR-Okuyucu: " + (hasQrReader ? "Var" : "Yok") + " | QR-Üretici: " + (hasQrMaker ? "Var" : "Yok"));
@@ -2214,6 +2279,7 @@
     capturedDataUrl = null;
     pendingNumericValue = null;
 
+    refreshApiKeyUi();
     document.getElementById("gaugeModal").classList.remove("hidden");
     document.getElementById("gaugeResultBox").classList.add("hidden");
     document.getElementById("aiPreviewImg").classList.add("hidden");
@@ -2296,9 +2362,9 @@
   }
 
   async function analyzeGaugeWithAI() {
-    const apiKey = String(EMBEDDED_GEMINI_API_KEY || "").trim();
+    const apiKey = getActiveGeminiApiKey();
     if (!apiKey) {
-      document.getElementById("gaugeStatus").innerText = "Uygulamada gömülü Gemini API anahtarı (EMBEDDED_GEMINI_API_KEY) tanımlanmamış.";
+      document.getElementById("gaugeStatus").innerText = "Lütfen geçerli bir Gemini API anahtarı girin.";
       return;
     }
     if (!capturedDataUrl) {
