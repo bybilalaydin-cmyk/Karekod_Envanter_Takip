@@ -104,7 +104,6 @@
     .status-line { font-size: 0.85rem; font-weight: 600; color: var(--warn); margin-top: 8px; word-break: break-word; }
     .diag-bar { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; padding: 8px 12px; border-radius: 8px; font-size: 0.82rem; margin-bottom: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .sign-name-val { margin-top: 6px; font-weight: 700; color: var(--primary); font-size: 0.84rem; }
-    .api-key-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
     .print-only-header, .print-only-sign { display: none; }
 
     @page { size: auto; margin: 8mm; }
@@ -245,6 +244,16 @@
             <button type="button" class="btn btn-sm" onclick="switchAdminSubView('list')">📋 Liste</button>
           </div>
           <button type="button" class="btn btn-sm btn-secondary" onclick="logoutAdmin()">Çıkış Yap</button>
+        </div>
+
+        <div class="card no-print">
+          <h3 style="margin:0 0 8px 0; font-size:1rem;">🔑 Gemini API Anahtarı Ayarı (Tüm Sayfa ve Pencereler İçin Ortak)</h3>
+          <div class="input-with-btn">
+            <input type="password" id="geminiApiKeyInput" placeholder="AIza... ile başlayan API anahtarını buraya girin" autocomplete="off" oninput="onApiKeyInputChange()" />
+            <button type="button" class="btn btn-sm btn-success" onclick="saveGeminiApiKey()">Kaydet</button>
+            <button type="button" class="btn btn-sm btn-secondary" onclick="clearGeminiApiKey()">Temizle</button>
+          </div>
+          <div id="geminiApiKeyHint" style="font-size:0.78rem; color:var(--muted); margin-top:6px;"></div>
         </div>
 
         <div class="card">
@@ -507,17 +516,6 @@
       <h3 id="gaugeModalTitle">📷 Sayaçtan Değer Oku</h3>
       <button type="button" class="btn btn-sm btn-secondary" onclick="closeGaugeModal()">✕ Kapat</button>
     </div>
-
-    <div class="api-key-box">
-      <label for="geminiApiKeyInput" style="margin-bottom:4px;">🔑 Gemini API Anahtarı</label>
-      <div class="input-with-btn">
-        <input type="password" id="geminiApiKeyInput" placeholder="AIza... ile başlayan API anahtarını girin" autocomplete="off" />
-        <button type="button" class="btn btn-sm btn-secondary" onclick="saveGeminiApiKey()">Kaydet</button>
-        <button type="button" class="btn btn-sm btn-secondary" onclick="clearGeminiApiKey()">Temizle</button>
-      </div>
-      <div id="geminiApiKeyHint" style="font-size:0.75rem; color:var(--muted); margin-top:4px;"></div>
-    </div>
-
     <div style="margin-bottom:10px;">
       <button type="button" class="btn btn-sm" style="width:100%;" onclick="startGaugeCamera()">📷 Kamerayı Aç</button>
     </div>
@@ -608,8 +606,23 @@
     if (input) input.value = stored;
     if (hint) {
       hint.innerText = stored
-        ? "Kayıtlı özel API anahtarı kullanılıyor."
-        : "Özel anahtar girilmedi; gömülü anahtar kullanılacak.";
+        ? "Kayıtlı özel API anahtarı aktif; tüm sayfa ve pencereler bu anahtarı kullanır."
+        : "Özel anahtar girilmedi; gömülü varsayılan anahtar kullanılıyor.";
+    }
+  }
+
+  function onApiKeyInputChange() {
+    const input = document.getElementById("geminiApiKeyInput");
+    const hint = document.getElementById("geminiApiKeyHint");
+    const typed = (input ? input.value : "").trim();
+    const stored = getStoredGeminiApiKey();
+    if (!hint) return;
+    if (typed && typed !== stored) {
+      hint.innerText = "Değişiklik kaydedilmedi; 'Kaydet' butonuna basarak tüm pencerelere uygulayın.";
+    } else if (stored) {
+      hint.innerText = "Kayıtlı özel API anahtarı aktif; tüm sayfa ve pencereler bu anahtarı kullanır.";
+    } else {
+      hint.innerText = "Özel anahtar girilmedi; gömülü varsayılan anahtar kullanılıyor.";
     }
   }
 
@@ -624,7 +637,8 @@
       localStorage.setItem(GEMINI_API_KEY_STORAGE_KEY, val);
     } catch (e) {}
     refreshApiKeyUi();
-    document.getElementById("gaugeStatus").innerText = "API anahtarı kaydedildi.";
+    setDiag("API anahtarı kaydedildi ve tüm sayfa/pencereler için güncellendi.");
+    alert("✅ API anahtarı kaydedildi; tüm pencereler bu anahtarı kullanacak.");
   }
 
   function clearGeminiApiKey() {
@@ -632,15 +646,15 @@
       localStorage.removeItem(GEMINI_API_KEY_STORAGE_KEY);
     } catch (e) {}
     refreshApiKeyUi();
-    document.getElementById("gaugeStatus").innerText = "Kaydedilen API anahtarı temizlendi.";
+    setDiag("Özel API anahtarı temizlendi.");
   }
 
   function getActiveGeminiApiKey() {
+    const stored = getStoredGeminiApiKey();
+    if (stored) return stored;
     const input = document.getElementById("geminiApiKeyInput");
     const typed = (input ? input.value : "").trim();
     if (typed) return typed;
-    const stored = getStoredGeminiApiKey();
-    if (stored) return stored;
     return String(EMBEDDED_GEMINI_API_KEY || "").trim();
   }
 
@@ -912,7 +926,9 @@
     document.getElementById("admin-shifts-view").classList.toggle("hidden", viewName !== "shifts");
     document.getElementById("admin-qr-view").classList.toggle("hidden", viewName !== "qr");
     document.getElementById("admin-list-view").classList.toggle("hidden", viewName !== "list");
-    if (viewName === "shifts") {
+    if (viewName === "main") {
+      refreshApiKeyUi();
+    } else if (viewName === "shifts") {
       renderShiftApprovalsTable();
     } else if (viewName === "qr") {
       renderQRCodes();
@@ -1358,6 +1374,7 @@
     }
     if (tab === "yonetici") {
       switchAdminSubView("main");
+      refreshApiKeyUi();
       renderOlcumTable();
       renderShiftApprovalsTable();
     }
@@ -1372,6 +1389,7 @@
       document.getElementById("admin-login").classList.add("hidden");
       document.getElementById("admin-content").classList.remove("hidden");
       switchAdminSubView("main");
+      refreshApiKeyUi();
       renderOlcumTable();
       renderShiftApprovalsTable();
     } else if (msgEl) {
@@ -2279,11 +2297,12 @@
     capturedDataUrl = null;
     pendingNumericValue = null;
 
-    refreshApiKeyUi();
     document.getElementById("gaugeModal").classList.remove("hidden");
     document.getElementById("gaugeResultBox").classList.add("hidden");
     document.getElementById("aiPreviewImg").classList.add("hidden");
-    document.getElementById("gaugeStatus").innerText = "";
+    document.getElementById("gaugeStatus").innerText = getStoredGeminiApiKey()
+      ? "Yönetici panelindeki kayıtlı API anahtarı aktif."
+      : "Varsayılan API anahtarı aktif (Yönetici Paneli'nden değiştirebilirsiniz).";
 
     if (targetField === "sicaklik") {
       document.getElementById("gaugeModalTitle").innerText = "🌡️ Sıcaklık Okuyucu";
@@ -2364,7 +2383,7 @@
   async function analyzeGaugeWithAI() {
     const apiKey = getActiveGeminiApiKey();
     if (!apiKey) {
-      document.getElementById("gaugeStatus").innerText = "Lütfen geçerli bir Gemini API anahtarı girin.";
+      document.getElementById("gaugeStatus").innerText = "Yönetici Paneli'nden geçerli bir Gemini API anahtarı girin.";
       return;
     }
     if (!capturedDataUrl) {
