@@ -185,7 +185,7 @@
     <div class="card">
       <h3 style="margin:0 0 8px 0; font-size:1rem;">🔑 Gemini API Anahtarı Ayarı (Tüm Sayfa ve Pencereler İçin Ortak)</h3>
       <div class="input-with-btn">
-        <input type="password" id="geminiApiKeyInput" placeholder="AIza... ile başlayan API anahtarını buraya girin" autocomplete="off" oninput="onApiKeyInputChange()" />
+        <input type="password" id="geminiApiKeyInput" placeholder="İsteğe bağlı özel API anahtarı girin" autocomplete="off" oninput="onApiKeyInputChange()" />
         <button type="button" class="btn btn-sm btn-success" onclick="saveGeminiApiKey()">Kaydet</button>
         <button type="button" class="btn btn-sm btn-secondary" onclick="clearGeminiApiKey()">Temizle</button>
       </div>
@@ -606,8 +606,8 @@
     if (input) input.value = stored;
     if (hint) {
       hint.innerText = stored
-        ? "Kayıtlı özel API anahtarı aktif; tüm sayfa ve pencereler bu anahtarı kullanır."
-        : "Özel anahtar girilmedi; gömülü varsayılan anahtar kullanılıyor.";
+        ? "Özel API anahtarı aktif; tüm sayfa ve pencereler bu anahtarı kullanır."
+        : "Gömülü API anahtarı otomatik aktif; tüm cihaz ve pencerelerde ek giriş gerekmez.";
     }
   }
 
@@ -618,11 +618,11 @@
     const stored = getStoredGeminiApiKey();
     if (!hint) return;
     if (typed && typed !== stored) {
-      hint.innerText = "Değişiklik kaydedilmedi; 'Kaydet' butonuna basarak tüm pencerelere uygulayın.";
+      hint.innerText = "Değişiklik kaydedilmedi; 'Kaydet' butonuna basarak bu tarayıcıya uygulayın.";
     } else if (stored) {
-      hint.innerText = "Kayıtlı özel API anahtarı aktif; tüm sayfa ve pencereler bu anahtarı kullanır.";
+      hint.innerText = "Özel API anahtarı aktif; tüm sayfa ve pencereler bu anahtarı kullanır.";
     } else {
-      hint.innerText = "Özel anahtar girilmedi; gömülü varsayılan anahtar kullanılıyor.";
+      hint.innerText = "Gömülü API anahtarı otomatik aktif; tüm cihaz ve pencerelerde ek giriş gerekmez.";
     }
   }
 
@@ -637,7 +637,7 @@
       localStorage.setItem(GEMINI_API_KEY_STORAGE_KEY, val);
     } catch (e) {}
     refreshApiKeyUi();
-    setDiag("API anahtarı kaydedildi ve tüm sayfa/pencereler için güncellendi.");
+    setDiag("Özel API anahtarı kaydedildi ve tüm sayfa/pencereler için güncellendi.");
     alert("✅ API anahtarı kaydedildi; tüm pencereler bu anahtarı kullanacak.");
   }
 
@@ -646,7 +646,7 @@
       localStorage.removeItem(GEMINI_API_KEY_STORAGE_KEY);
     } catch (e) {}
     refreshApiKeyUi();
-    setDiag("Özel API anahtarı temizlendi.");
+    setDiag("Özel anahtar temizlendi; gömülü varsayılan anahtar aktif.");
   }
 
   function getActiveGeminiApiKey() {
@@ -2298,8 +2298,8 @@
     document.getElementById("gaugeResultBox").classList.add("hidden");
     document.getElementById("aiPreviewImg").classList.add("hidden");
     document.getElementById("gaugeStatus").innerText = getStoredGeminiApiKey()
-      ? "Personel ekranındaki kayıtlı API anahtarı aktif."
-      : "Varsayılan API anahtarı aktif (Personel ekranından değiştirebilirsiniz).";
+      ? "Özel API anahtarı aktif."
+      : "Gömülü API anahtarı otomatik aktif.";
 
     if (targetField === "sicaklik") {
       document.getElementById("gaugeModalTitle").innerText = "🌡️ Sıcaklık Okuyucu";
@@ -2380,7 +2380,7 @@
   async function analyzeGaugeWithAI() {
     const apiKey = getActiveGeminiApiKey();
     if (!apiKey) {
-      document.getElementById("gaugeStatus").innerText = "Personel ekranından geçerli bir Gemini API anahtarı girin.";
+      document.getElementById("gaugeStatus").innerText = "Geçerli bir Gemini API anahtarı bulunamadı.";
       return;
     }
     if (!capturedDataUrl) {
