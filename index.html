@@ -888,6 +888,13 @@
     refreshActiveDateField();
     checkedInCurrentShift.clear();
     renderShiftProgress();
+
+    // Saha sayfasındaki aktif vardiya seçimini yönetici kayıt süzgecine de yansıt.
+    const shiftFilter = document.getElementById("filtre-vardiya");
+    if (shiftFilter) {
+      shiftFilter.value = getActiveShift();
+      renderOlcumTable();
+    }
   }
 
   function switchAdminSubView(viewName) {
