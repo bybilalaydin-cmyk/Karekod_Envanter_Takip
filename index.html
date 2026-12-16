@@ -530,8 +530,6 @@
         <div class="form-group"><label>Birim</label><select id="aiTargetUnit"><option value="bar">bar</option><option value="psi">psi</option><option value="mbar">mbar</option><option value="hPa">hPa</option><option value="°C">°C</option></select></div>
       </div>
 
-      <button type="button" class="btn btn-warning" id="btnAiRead" style="margin-bottom:10px;" onclick="analyzeGaugeWithAI()">🔍 Değer Tanımla</button>
-
       <div id="gaugeResultBox" class="hidden" style="margin-bottom:10px; padding:12px; background:#f8fafc; border:1px solid var(--border); border-radius:10px;">
         <button type="button" class="btn btn-success" style="margin-bottom:10px;" onclick="applyGaugeValue()">✅ Değeri Forma Aktar</button>
         <div style="font-size:1.35rem; font-weight:800; color:var(--primary);" id="gaugeResultText">-</div>
@@ -2350,7 +2348,8 @@
     const img = document.getElementById("aiPreviewImg");
     img.src = capturedDataUrl;
     img.classList.remove("hidden");
-    document.getElementById("gaugeStatus").innerText = "Fotoğraf çekildi. Üstteki 'Değer Tanımla' butonuna basın.";
+    document.getElementById("gaugeStatus").innerText = "Fotoğraf çekildi. Değer otomatik olarak analiz ediliyor...";
+    analyzeGaugeWithAI();
   }
 
   function parseNumberSafe(val) {
@@ -2374,7 +2373,6 @@
     const meterType = document.getElementById("aiMeterType").value;
     const targetUnit = document.getElementById("aiTargetUnit").value;
     const base64Data = capturedDataUrl.split(",")[1];
-    document.getElementById("btnAiRead").disabled = true;
     document.getElementById("gaugeResultBox").classList.add("hidden");
     document.getElementById("gaugeStatus").innerText = "Yapay zekâ okuyor...";
 
@@ -2447,7 +2445,6 @@
     } catch (err) {
       document.getElementById("gaugeStatus").innerText = "Hata: " + err.message;
     } finally {
-      document.getElementById("btnAiRead").disabled = false;
     }
   }
 
