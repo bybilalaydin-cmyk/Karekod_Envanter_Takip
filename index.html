@@ -232,8 +232,8 @@
     <div id="admin-login" class="card">
       <h3 style="margin-top:0;">🔒 Yönetici Girişi</h3>
       <div class="form-group">
-        <label>Yönetici Şifresi (Varsayılan: 1234)</label>
-        <input type="password" id="admin-pass" placeholder="1234 yazın" onkeydown="if(event.key==='Enter') checkAdmin()" />
+        <label>Yönetici Şifresi</label>
+        <input type="password" id="admin-pass" placeholder="Şifrenizi girin" onkeydown="if(event.key==='Enter') checkAdmin()" />
       </div>
       <button type="button" id="btn-admin-login" class="btn" onclick="checkAdmin()">Giriş Yap</button>
       <div id="admin-login-msg" style="margin-top:8px; font-size:0.85rem; color:var(--danger); font-weight:600;"></div>
@@ -546,7 +546,7 @@
   const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyelvKDdZqlfT26F6X77Zwel0sSfOGG5G3m3zd8LrRmZgJZFfxy35xfnfHSOccsZyDV/exec";
   const EMBEDDED_GEMINI_API_KEY = "AQ.Ab8RN6JCq0k4fnQb7jpJA4sjRbp3_2Pgj4sx5Mgcu1mKsVgcqA";
   const GEMINI_API_KEY_STORAGE_KEY = "saha_gemini_api_key_v1";
-  const ADMIN_SIFRE = "1234";
+  const ADMIN_SIFRE = "5447";
   const LOCATION_STORAGE_KEY = "saha_konum_listesi_v1";
   const VISION_MODELS = [
     "gemini-3.5-flash-lite",
@@ -1400,7 +1400,7 @@
       switchAdminSubView("main");
       loadAllData();
     } else if (msgEl) {
-      msgEl.innerText = "Hatalı şifre! Varsayılan şifre: 1234";
+      msgEl.innerText = "Hatalı şifre! Lütfen tekrar deneyin.";
     }
   }
 
