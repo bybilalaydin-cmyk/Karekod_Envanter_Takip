@@ -203,13 +203,18 @@
     </div>
 
     <div id="gemini-api-key-card" class="card">
-      <h3 style="margin:0 0 8px 0; font-size:1rem;">🔑 Gemini API Anahtarı Ayarı (Tüm Sayfa ve Pencereler İçin Ortak)</h3>
-      <div class="input-with-btn">
-        <input type="password" id="geminiApiKeyInput" placeholder="İsteğe bağlı özel API anahtarı girin" autocomplete="off" oninput="onApiKeyInputChange()" />
-        <button type="button" class="btn btn-sm btn-success" onclick="saveGeminiApiKey()">Kaydet</button>
-        <button type="button" class="btn btn-sm btn-secondary" onclick="clearGeminiApiKey()">Temizle</button>
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
+        <h3 style="margin:0; font-size:1rem;">🔑 Gemini API Anahtarı Ayarı (Tüm Sayfa ve Pencereler İçin Ortak)</h3>
+        <button type="button" id="gemini-api-key-toggle" class="btn btn-sm btn-secondary" onclick="toggleGeminiApiKeyPanel()" aria-expanded="false" aria-controls="gemini-api-key-content" title="API anahtarı alanını göster">▼</button>
       </div>
-      <div id="geminiApiKeyHint" style="font-size:0.78rem; color:var(--muted); margin-top:6px;"></div>
+      <div id="gemini-api-key-content" class="hidden" style="margin-top:10px;">
+        <div class="input-with-btn">
+          <input type="password" id="geminiApiKeyInput" placeholder="İsteğe bağlı özel API anahtarı girin" autocomplete="off" oninput="onApiKeyInputChange()" />
+          <button type="button" class="btn btn-sm btn-success" onclick="saveGeminiApiKey()">Kaydet</button>
+          <button type="button" class="btn btn-sm btn-secondary" onclick="clearGeminiApiKey()">Temizle</button>
+        </div>
+        <div id="geminiApiKeyHint" style="font-size:0.78rem; color:var(--muted); margin-top:6px;"></div>
+      </div>
     </div>
 
     <div id="olcum-form-card" class="card hidden">
@@ -1375,6 +1380,17 @@
       setDiag("İstek hatası (" + actionName + "): " + detail);
       throw new Error(detail + " | Hedef: /exec");
     }
+  }
+
+  function toggleGeminiApiKeyPanel() {
+    const content = document.getElementById("gemini-api-key-content");
+    const toggle = document.getElementById("gemini-api-key-toggle");
+    if (!content || !toggle) return;
+    const willOpen = content.classList.contains("hidden");
+    content.classList.toggle("hidden", !willOpen);
+    toggle.textContent = willOpen ? "▲" : "▼";
+    toggle.setAttribute("aria-expanded", willOpen ? "true" : "false");
+    toggle.title = willOpen ? "API anahtarı alanını gizle" : "API anahtarı alanını göster";
   }
 
   document.addEventListener("DOMContentLoaded", function() {
