@@ -202,7 +202,7 @@
       </div>
     </div>
 
-    <div class="card">
+    <div id="gemini-api-key-card" class="card">
       <h3 style="margin:0 0 8px 0; font-size:1rem;">🔑 Gemini API Anahtarı Ayarı (Tüm Sayfa ve Pencereler İçin Ortak)</h3>
       <div class="input-with-btn">
         <input type="password" id="geminiApiKeyInput" placeholder="İsteğe bağlı özel API anahtarı girin" autocomplete="off" oninput="onApiKeyInputChange()" />
@@ -1526,6 +1526,8 @@
 
     document.getElementById("btn-start-scan").classList.add("hidden");
     document.getElementById("btn-stop-scan").classList.remove("hidden");
+    const apiKeyCard = document.getElementById("gemini-api-key-card");
+    if (apiKeyCard) apiKeyCard.classList.add("hidden");
     if (msgEl) msgEl.innerText = "Kamera izni isteniyor...";
     html5QrCode = new Html5Qrcode("reader");
 
@@ -1558,6 +1560,8 @@
     const stopBtn = document.getElementById("btn-stop-scan");
     if (startBtn) startBtn.classList.remove("hidden");
     if (stopBtn) stopBtn.classList.add("hidden");
+    const apiKeyCard = document.getElementById("gemini-api-key-card");
+    if (apiKeyCard) apiKeyCard.classList.remove("hidden");
     if (msgEl && msgEl.innerText === "Kamera izni isteniyor...") {
       msgEl.innerText = "Kamera kapatıldı.";
     }
